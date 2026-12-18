@@ -10,7 +10,6 @@ export const permissionAreas = [
   { id: 'consignments', label: 'Consignado', manage: true },
   { id: 'contacts', label: 'Clientes e lojas', manage: true },
   { id: 'finance', label: 'Financeiro', manage: true },
-  { id: 'audit', label: 'Log', manage: false },
 ] as const;
 
 export type PermissionArea = typeof permissionAreas[number]['id'];

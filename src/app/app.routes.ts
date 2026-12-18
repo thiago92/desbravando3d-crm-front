@@ -70,11 +70,6 @@ export const routes: Routes = [
         data: { requiredPermission: 'users:manage' },
         loadComponent: () => import('./features/usuarios/usuarios').then((module) => module.Usuarios),
       },
-      {
-        path: 'log',
-        data: { requiredPermission: 'audit:view' },
-        loadComponent: () => import('./features/log/log').then((module) => module.Log),
-      },
     ],
   },
   { path: '**', redirectTo: 'login' },
