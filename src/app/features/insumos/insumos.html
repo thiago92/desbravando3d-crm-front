@@ -38,7 +38,18 @@
               <td hlmTd class="px-5 py-4">{{ item.color }}</td>
               <td hlmTd class="px-5 py-4 text-right tabular-nums">{{ measure(item.balanceGrams) }} g</td>
               <td hlmTd class="px-5 py-4 text-right tabular-nums">{{ money(item.pricePerKg) }}</td>
-              <td hlmTd class="px-5 py-4 text-right"><div class="flex justify-end gap-2"><button hlmBtn variant="outline" type="button" [attr.aria-label]="'Comprar ' + item.name" (click)="openPurchase(item)">Registrar compra</button><button hlmBtn variant="outline" type="button" [attr.aria-label]="'Editar ' + item.name" (click)="open(item)">Editar estoque</button></div></td>
+              <td hlmTd class="px-5 py-4 text-right">
+                <button hlmBtn variant="outline" size="icon-sm" type="button" align="end" [attr.aria-label]="'Ações de ' + item.name" [hlmDropdownMenuTrigger]="filamentActions">
+                  <ng-icon name="lucideEllipsisVertical" aria-hidden="true" />
+                </button>
+                <ng-template #filamentActions>
+                  <div hlmDropdownMenu class="min-w-40">
+                    <button hlmDropdownMenuItem type="button" (triggered)="afterMenuCloses(() => openPurchase(item))">Registrar compra</button>
+                    <button hlmDropdownMenuItem type="button" (triggered)="afterMenuCloses(() => open(item))">Editar estoque</button>
+                    <button hlmDropdownMenuItem type="button" (triggered)="afterMenuCloses(() => historyDialog.open({ type: 'filament', id: item.id }, item.name))">Histórico</button>
+                  </div>
+                </ng-template>
+              </td>
             </tr>
           }
         </tbody>
@@ -66,7 +77,26 @@
     <div hlmTableContainer class="rounded-2xl border border-border bg-card">
       <table hlmTable>
         <thead hlmTHead class="bg-muted/50"><tr hlmTr><th hlmTh class="px-5 py-3" scope="col">Insumo</th><th hlmTh class="px-5 py-3 text-right" scope="col">Saldo disponível</th><th hlmTh class="px-5 py-3 text-right" scope="col">Preço por unidade</th><th hlmTh class="px-5 py-3 text-right" scope="col">Ações</th></tr></thead>
-        <tbody hlmTBody>@for (item of units(); track item.id) { <tr hlmTr><td hlmTd class="px-5 py-4 font-medium">{{ item.name }}</td><td hlmTd class="px-5 py-4 text-right tabular-nums">{{ item.balanceUnits }} un.</td><td hlmTd class="px-5 py-4 text-right tabular-nums">{{ money(item.pricePerUnit) }}</td><td hlmTd class="px-5 py-4 text-right"><button hlmBtn variant="outline" type="button" [attr.aria-label]="'Editar ' + item.name" (click)="openUnit(item)">Editar estoque</button></td></tr> }</tbody>
+        <tbody hlmTBody>
+          @for (item of units(); track item.id) {
+            <tr hlmTr>
+              <td hlmTd class="px-5 py-4 font-medium">{{ item.name }}</td>
+              <td hlmTd class="px-5 py-4 text-right tabular-nums">{{ item.balanceUnits }} un.</td>
+              <td hlmTd class="px-5 py-4 text-right tabular-nums">{{ money(item.pricePerUnit) }}</td>
+              <td hlmTd class="px-5 py-4 text-right">
+                <button hlmBtn variant="outline" size="icon-sm" type="button" align="end" [attr.aria-label]="'Ações de ' + item.name" [hlmDropdownMenuTrigger]="unitActions">
+                  <ng-icon name="lucideEllipsisVertical" aria-hidden="true" />
+                </button>
+                <ng-template #unitActions>
+                  <div hlmDropdownMenu class="min-w-40">
+                    <button hlmDropdownMenuItem type="button" (triggered)="afterMenuCloses(() => openUnit(item))">Editar estoque</button>
+                    <button hlmDropdownMenuItem type="button" (triggered)="afterMenuCloses(() => historyDialog.open({ type: 'unit-supply', id: item.id }, item.name))">Histórico</button>
+                  </div>
+                </ng-template>
+              </td>
+            </tr>
+          }
+        </tbody>
       </table>
     </div>
   } @else { <p class="rounded-2xl border border-dashed border-border p-8 text-sm text-muted-foreground">Nenhum insumo por unidade encontrado. Cadastre argolas ou outros componentes para usá-los nos produtos.</p> }
@@ -128,7 +158,15 @@
     <hlm-dialog-content *hlmDialogPortal closeLabel="Fechar compra de filamento" class="max-h-[90dvh] w-[min(94vw,640px)] max-w-none overflow-auto sm:max-w-none">
       <hlm-dialog-header><h2 hlmDialogTitle class="pr-8 text-xl font-semibold">Registrar compra de filamento</h2><p hlmDialogDescription class="text-sm text-muted-foreground">A compra soma o filamento ao estoque, atualiza o preço por kg usado nos próximos orçamentos e registra a saída de caixa.</p></hlm-dialog-header>
       <form (ngSubmit)="savePurchase()" class="space-y-4">
-        <div><label for="purchase-filament" class="text-sm font-medium">Filamento</label><hlm-native-select class="mt-2 w-full" selectId="purchase-filament" name="purchaseFilament" [(ngModel)]="purchaseFilamentId"><option hlmNativeSelectOption value="">Escolha o filamento cadastrado</option>@for (filament of allFilaments(); track filament.id) { <option hlmNativeSelectOption [value]="filament.id">{{ filament.material }} {{ filament.color }}</option> }</hlm-native-select></div>
+        <div>
+          <label for="purchase-filament" class="text-sm font-medium">Filamento</label>
+          <hlm-native-select class="mt-2 w-full" selectId="purchase-filament" [value]="purchaseFilamentId" (valueChange)="purchaseFilamentId = $event ?? ''">
+            <option hlmNativeSelectOption value="" [selected]="!purchaseFilamentId">Escolha o filamento cadastrado</option>
+            @for (filament of allFilaments(); track filament.id) {
+              <option hlmNativeSelectOption [value]="filament.id" [selected]="filament.id === purchaseFilamentId">{{ filament.material }} {{ filament.color }}</option>
+            }
+          </hlm-native-select>
+        </div>
         <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-medium">Quantidade comprada (kg)<input hlmInput id="purchase-quantity-kg" name="purchaseQuantityKg" type="number" min="0.001" step="0.001" [(ngModel)]="purchaseQuantityKg" required class="mt-2" /></label><label class="text-sm font-medium">Preço pago por kg (R$)<input hlmInput id="purchase-price-kg" name="purchasePriceKg" type="number" min="0.01" step="0.01" [(ngModel)]="purchasePricePerKg" required class="mt-2" /></label></div>
         <p class="rounded-lg bg-secondary p-3 text-sm">Saída de caixa prevista: <strong>{{ money((purchaseQuantityKg ?? 0) * (purchasePricePerKg ?? 0)) }}</strong></p>
         <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm font-medium">Data do pagamento<input hlmInput id="purchase-date" name="purchaseDate" type="date" [(ngModel)]="purchaseDate" required class="mt-2" /></label><div><label for="purchase-method" class="text-sm font-medium">Forma de pagamento</label><hlm-native-select class="mt-2 w-full" selectId="purchase-method" name="purchaseMethod" [(ngModel)]="purchaseMethod"><option hlmNativeSelectOption value="Pix">Pix</option><option hlmNativeSelectOption value="Dinheiro">Dinheiro</option><option hlmNativeSelectOption value="Cartão">Cartão</option><option hlmNativeSelectOption value="Transferência">Transferência</option><option hlmNativeSelectOption value="Outro">Outro</option><option hlmNativeSelectOption value="Não informado">Não informado</option></hlm-native-select></div></div>
@@ -155,4 +193,5 @@
       </form>
     </hlm-dialog-content>
   </hlm-dialog>
+  <app-record-history-dialog #historyDialog />
 </section>

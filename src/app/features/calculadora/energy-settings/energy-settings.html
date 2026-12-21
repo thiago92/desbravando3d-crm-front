@@ -51,10 +51,36 @@
     <div class="max-h-[65dvh] overflow-auto">
       @if (history().length) {
         <table hlmTable class="w-full min-w-[560px] text-left text-sm">
-          <thead hlmTHead class="sticky top-0 bg-muted text-muted-foreground"><tr hlmTr><th hlmTh scope="col" class="px-5 py-3 font-medium sm:px-6">Tarifa de energia</th><th hlmTh scope="col" class="px-5 py-3 font-medium">Consumo médio</th><th hlmTh scope="col" class="px-5 py-3 font-medium sm:px-6">Cadastrado em</th></tr></thead>
+          <thead hlmTHead class="sticky top-0 bg-muted text-muted-foreground">
+            <tr hlmTr>
+              <th hlmTh scope="col" class="px-5 py-3 font-medium sm:px-6">Tarifa de energia</th>
+              <th hlmTh scope="col" class="px-5 py-3 font-medium">Consumo médio</th>
+              <th hlmTh scope="col" class="px-5 py-3 font-medium">Data e hora</th>
+              <th hlmTh scope="col" class="px-5 py-3 font-medium sm:px-6">Usuário</th>
+            </tr>
+          </thead>
           <tbody hlmTBody>
-            @for (item of history(); track item.id) {
-              <tr hlmTr><td hlmTd class="px-5 py-4 sm:px-6">R$ {{ formatTariff(item.tariffPerKwh) }}/kWh</td><td hlmTd class="px-5 py-4">{{ formatPower(item.averagePowerW) }} W</td><td hlmTd class="px-5 py-4 sm:px-6">{{ item.id === 0 ? 'Exemplo de prévia' : formatDate(item.createdAt) }}</td></tr>
+            @for (item of history(); track item.id; let index = $index) {
+              @let previous = history()[index + 1];
+              <tr hlmTr>
+                <td hlmTd class="px-5 py-4 sm:px-6">
+                  @if (previous && previous.tariffPerKwh !== item.tariffPerKwh) {
+                    <span class="text-muted-foreground">R$ {{ formatTariff(previous.tariffPerKwh) }}/kWh → </span>
+                  }
+                  R$ {{ formatTariff(item.tariffPerKwh) }}/kWh
+                </td>
+                <td hlmTd class="px-5 py-4">
+                  @if (previous && previous.averagePowerW !== item.averagePowerW) {
+                    <span class="text-muted-foreground">{{ formatPower(previous.averagePowerW) }} W → </span>
+                  }
+                  {{ formatPower(item.averagePowerW) }} W
+                </td>
+                <td hlmTd class="px-5 py-4">
+                  @if (item.id === 0) { Exemplo de prévia }
+                  @else { <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time> }
+                </td>
+                <td hlmTd class="px-5 py-4 sm:px-6">{{ historyUser(item) }}</td>
+              </tr>
             }
           </tbody>
         </table>

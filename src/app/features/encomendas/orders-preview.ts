@@ -6,7 +6,8 @@ import { ProductsPreview, type ProductSize } from '../produtos/products-preview'
 import { calculateOrderPrice, type OrderPrice } from './order-pricing';
 import { CashLedgerPreview, type PaymentMethodPreview, validMoney } from '../financeiro/cash-ledger-preview';
 import { ContactsPreview } from '../clientes-lojas/contacts-preview';
-import { normalizeSearch } from '../../shared/utils/presentation';
+import { HistoryPreview } from '../../shared/history/history-preview';
+import { formatCalendarDate, formatMeasure, formatMoney, normalizeSearch } from '../../shared/utils/presentation';
 import { FinishedProductsPreview } from '../produtos/finished-products-preview';
 
 /** Etapas e dados da prévia; o contrato da API ainda será definido. */
@@ -64,6 +65,15 @@ export interface NewOrderPreview {
 
 export type OrderMutationResult = { saved: OrderPreview } | { error: string };
 export const orderColumn = (order: OrderPreview): OrderStagePreview => order.stage;
+export const orderStageLabels: Record<OrderStagePreview, string> = {
+  request: 'Em orçamento',
+  confirmed: 'Confirmadas',
+  printing: 'Em impressão',
+  ready: 'Prontas para entrega',
+  delivered: 'Entregues',
+};
+export const orderDateLabel = (date: string | null): string =>
+  date ? formatCalendarDate(date) : 'Prazo a definir';
 export const nextOrderAction: Record<OrderStagePreview, { target: OrderStagePreview; label: string } | null> = {
   request: { target: 'confirmed', label: 'Confirmar encomenda' },
   confirmed: { target: 'printing', label: 'Iniciar impressão' },
@@ -103,6 +113,7 @@ const previewOrders: OrderPreview[] = [
 
 @Injectable({ providedIn: 'root' })
 export class OrdersPreview {
+  private readonly history = inject(HistoryPreview);
   private readonly inventory = inject(FilamentsPreview);
   private readonly unitInventory = inject(UnitSuppliesPreview);
   private readonly catalog = inject(ProductsPreview);
@@ -139,7 +150,9 @@ export class OrdersPreview {
     const receipt = this.cashLedger.addReceipt({ date, amount, origin: 'order', reference: order.number, party: order.customer, method, note });
     if ('error' in receipt) return receipt;
     const receivedAmount = Math.round((this.receivedFor(order) + amount) * 100) / 100;
-    return this.update({ ...order, receivedAmount, payment: receivedAmount >= total ? 'received' : 'pending' });
+    const payment = receivedAmount >= total ? 'received' : 'pending';
+    return this.update({ ...order, receivedAmount, payment },
+      `Recebimento de ${formatMoney(amount)} em ${orderDateLabel(date)} (${method}) · Total recebido ${formatMoney(receivedAmount)} · ${payment === 'received' ? 'Pagamento quitado' : 'Pagamento pendente'}`);
   }
 
   sizeFor(item: OrderItemPreview): ProductSize | null {
@@ -172,6 +185,7 @@ export class OrdersPreview {
       deliveryDate: input.deliveryDate, payment: 'not-defined',
     };
     this.entries.update((orders) => [...orders, saved]);
+    this.history.record({ type: 'order', id: saved.id }, `Encomenda criada para ${customer} · Em orçamento`);
     return { saved };
   }
 
@@ -179,7 +193,8 @@ export class OrdersPreview {
     const order = this.entries().find((entry) => entry.id === id);
     if (!order || order.stage !== 'request' || order.cancelledAt) return { error: 'O desconto só pode ser alterado em orçamentos ativos.' };
     if (!validHundredth(percent) || percent > 100) return { error: 'Informe um desconto de 0% a 100%, com até duas casas decimais.' };
-    return this.update({ ...order, discountPercent: percent });
+    const summary = percent === order.discountPercent ? '' : `Desconto de ${formatMeasure(order.discountPercent)}% para ${formatMeasure(percent)}%`;
+    return this.update({ ...order, discountPercent: percent }, summary);
   }
 
   saveDeliveryDate(id: string, date: string | null): OrderMutationResult {
@@ -190,17 +205,35 @@ export class OrdersPreview {
       const normalized = `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || normalized !== date) return { error: 'Informe uma data válida para a entrega.' };
     }
-    return this.update({ ...order, deliveryDate: date });
+    const summary = date === order.deliveryDate ? '' : `Prazo de entrega · ${orderDateLabel(order.deliveryDate)} → ${orderDateLabel(date)}`;
+    return this.update({ ...order, deliveryDate: date }, summary);
   }
 
   saveItemSelection(id: string, index: number, sizeId: string, marginId: number | null): OrderMutationResult {
     const order = this.entries().find((entry) => entry.id === id);
     if (!order || order.stage !== 'request' || order.cancelledAt || !order.items[index]) return { error: 'A precificação só pode ser alterada em orçamentos ativos.' };
-    const product = this.catalog.products().find((entry) => entry.id === order.items[index].productId);
-    if (!product?.sizes.some((size) => size.id === sizeId)) return { error: 'Escolha um tamanho cadastrado para o produto.' };
-    if (!readPercentages().some((entry) => entry.id === marginId)) return { error: 'Escolha uma margem cadastrada em Precificação.' };
+    const item = order.items[index];
+    const product = this.catalog.products().find((entry) => entry.id === item.productId);
+    const size = product?.sizes.find((entry) => entry.id === sizeId);
+    if (!size) return { error: 'Escolha um tamanho cadastrado para o produto.' };
+    const margins = readPercentages();
+    const margin = margins.find((entry) => entry.id === marginId);
+    if (!margin) return { error: 'Escolha uma margem cadastrada em Precificação.' };
+
+    const changes: string[] = [];
+    if (item.sizeId !== sizeId) {
+      const previous = this.sizeFor(item)?.name ?? 'Tamanho indisponível';
+      changes.push(`Tamanho de “${previous}” para “${size.name}”`);
+      if (item.filamentConsumptionOverride) changes.push('Consumo real removido ao trocar o tamanho');
+    }
+    if (item.marginId !== marginId) {
+      const previous = margins.find((entry) => entry.id === item.marginId);
+      const previousLabel = previous ? `${previous.name} (${formatMeasure(previous.percentage)}%)` : 'Margem a definir';
+      changes.push(`Margem de ${previousLabel} para ${margin.name} (${formatMeasure(margin.percentage)}%)`);
+    }
     const items = order.items.map((entry, position) => position === index ? { ...entry, sizeId, marginId, filamentConsumptionOverride: sizeId === entry.sizeId ? entry.filamentConsumptionOverride : null } : entry);
-    return this.update({ ...order, items });
+    const summary = changes.length ? `${item.name} · Item ${index + 1} · ${changes.join(' · ')}` : '';
+    return this.update({ ...order, items }, summary);
   }
 
   saveItemConsumption(id: string, index: number, lines: { filamentId: string; grams: number }[] | null): OrderMutationResult {
@@ -211,14 +244,24 @@ export class OrdersPreview {
         return { error: 'Informe pelo menos um filamento cadastrado, com gramas positivas e até duas casas decimais, sem repetições.' };
       }
     }
-    const items = order.items.map((entry, position) => position === index ? { ...entry, filamentConsumptionOverride: lines?.map((line) => ({ ...line })) ?? null } : entry);
-    return this.update({ ...order, items });
+
+    const item = order.items[index];
+    const previous = item.filamentConsumptionOverride ?? [];
+    const next = lines?.map((line) => ({ ...line })) ?? null;
+    const changed = previous.length !== (next?.length ?? 0) ||
+      previous.some((line) => !next?.some((entry) => entry.filamentId === line.filamentId && entry.grams === line.grams));
+    const summary = changed
+      ? `Consumo de estoque de ${item.name} · Item ${index + 1} · ${this.inventory.describeConsumption(previous)} → ${this.inventory.describeConsumption(next ?? [])}`
+      : '';
+    const items = order.items.map((entry, position) => position === index ? { ...entry, filamentConsumptionOverride: next } : entry);
+    return this.update({ ...order, items }, summary);
   }
 
   advance(id: string, target: OrderStagePreview): OrderMutationResult {
     const order = this.entries().find((entry) => entry.id === id);
     if (!order || order.cancelledAt || nextOrderAction[order.stage]?.target !== target) return { error: 'Esta mudança de etapa não está disponível para a encomenda.' };
     if (order.retryPending) return { error: 'Inicie uma nova tentativa antes de avançar a encomenda.' };
+    const summary = `Etapa · ${orderStageLabels[order.stage]} → ${orderStageLabels[target]}`;
     if (target === 'confirmed') {
       const price = this.priceFor(order);
       if (!price) return { error: 'Complete a precificação dos produtos e cadastre energia e margens antes de confirmar.' };
@@ -245,9 +288,9 @@ export class OrdersPreview {
         this.inventory.restore(requirements);
         return unitResult;
       }
-      return this.update({ ...order, stage: target, pricingSnapshot: price, stockConsumption: [...requirements].map(([filamentId, grams]) => ({ filamentId, grams })), unitStockConsumption: [...unitRequirements].map(([supplyId, units]) => ({ supplyId, units })), items: order.items.map((entry) => ({ ...entry, sizeSnapshot: this.copySize(this.sizeFor(entry)) })) });
+      return this.update({ ...order, stage: target, pricingSnapshot: price, stockConsumption: [...requirements].map(([filamentId, grams]) => ({ filamentId, grams })), unitStockConsumption: [...unitRequirements].map(([supplyId, units]) => ({ supplyId, units })), items: order.items.map((entry) => ({ ...entry, sizeSnapshot: this.copySize(this.sizeFor(entry)) })) }, summary);
     }
-    return this.update({ ...order, stage: target });
+    return this.update({ ...order, stage: target }, summary);
   }
 
   recordFailure(id: string, input: { date: string; itemIndex: number; quantity: number; reason: string; materialMode?: 'whole' | 'manual'; materials: { filamentId: string; grams: number }[]; hours: number }): OrderMutationResult {
@@ -263,7 +306,10 @@ export class OrdersPreview {
     const energy = order.pricingSnapshot ?? this.priceFor(order);
     const energyCost = Math.round(((energy?.averagePowerW ?? 0) / 1000) * input.hours * (energy?.tariffPerKwh ?? 0) * 100) / 100;
     const failure: PrintFailurePreview = { id: crypto.randomUUID(), materialMode: input.materialMode ?? 'whole', date: input.date, itemIndex: input.itemIndex, quantity: input.quantity, reason: input.reason.trim().slice(0, 500), materials, hours: input.hours, materialCost, energyCost, totalCost: Math.round((materialCost + energyCost) * 100) / 100 };
-    return this.update({ ...order, failures: [...(order.failures ?? []), failure], retryPending: true });
+    const loss = failure.materialMode === 'manual' ? 'Perda parcial' : `${failure.quantity} ${failure.quantity === 1 ? 'peça perdida' : 'peças perdidas'}`;
+    const reason = failure.reason ? ` · Motivo: ${failure.reason}` : '';
+    return this.update({ ...order, failures: [...(order.failures ?? []), failure], retryPending: true },
+      `Falha de impressão em ${item.name} · Item ${failure.itemIndex + 1} · ${orderDateLabel(failure.date)} · ${loss} · ${this.inventory.describeConsumption(failure.materials)} · ${formatMeasure(failure.hours)} h${reason}`);
   }
 
   startRetry(id: string, materials: { filamentId: string; grams: number }[]): OrderMutationResult {
@@ -273,13 +319,15 @@ export class OrdersPreview {
     const requirements = new Map(materials.map((line) => [line.filamentId, line.grams]));
     const result = this.inventory.consume(requirements);
     if ('error' in result) return result;
-    return this.update({ ...order, retryPending: false });
+    const consumed = Array.from(requirements, ([filamentId, grams]) => ({ filamentId, grams }));
+    return this.update({ ...order, retryPending: false }, `Nova tentativa iniciada · Baixa adicional de ${this.inventory.describeConsumption(consumed)}`);
   }
 
   cancelOrder(id: string, reason: string): OrderMutationResult {
     const order = this.entries().find((entry) => entry.id === id);
     if (!order || order.stage === 'delivered' || order.cancelledAt) return { error: 'A encomenda entregue ou já cancelada não pode ser cancelada.' };
-    if (reason.trim().length > 500) return { error: 'O motivo deve ter até 500 caracteres.' };
+    const cancelReason = reason.trim();
+    if (cancelReason.length > 500) return { error: 'O motivo deve ter até 500 caracteres.' };
     if (order.stage === 'confirmed') {
       const restored = this.restoreConfirmationConsumption(order);
       if ('error' in restored) return restored;
@@ -293,7 +341,8 @@ export class OrdersPreview {
     }
     const date = new Date();
     const cancelledAt = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    return this.update({ ...order, cancelledAt, cancelReason: reason.trim(), pricingSnapshot: this.priceFor(order), stockConsumption: order.stage === 'confirmed' ? undefined : order.stockConsumption, unitStockConsumption: order.stage === 'confirmed' ? undefined : order.unitStockConsumption });
+    return this.update({ ...order, cancelledAt, cancelReason, pricingSnapshot: this.priceFor(order), stockConsumption: order.stage === 'confirmed' ? undefined : order.stockConsumption, unitStockConsumption: order.stage === 'confirmed' ? undefined : order.unitStockConsumption },
+      `Encomenda cancelada · Etapa anterior: ${orderStageLabels[order.stage]}${cancelReason ? ` · Motivo: ${cancelReason}` : ''}`);
   }
 
   returnToQuote(id: string): OrderMutationResult {
@@ -303,7 +352,8 @@ export class OrdersPreview {
     // Os exemplos já confirmados não efetuaram baixa nesta visita.
     const restored = this.restoreConfirmationConsumption(order);
     if ('error' in restored) return restored;
-    return this.update({ ...order, stage: 'request', pricingSnapshot: null, stockConsumption: undefined, unitStockConsumption: undefined, items: order.items.map((entry) => ({ ...entry, sizeSnapshot: null })) });
+    return this.update({ ...order, stage: 'request', pricingSnapshot: null, stockConsumption: undefined, unitStockConsumption: undefined, items: order.items.map((entry) => ({ ...entry, sizeSnapshot: null })) },
+      `Etapa · ${orderStageLabels[order.stage]} → ${orderStageLabels.request}`);
   }
 
   private restoreConfirmationConsumption(order: OrderPreview): { restored: true } | { error: string } {
@@ -323,8 +373,9 @@ export class OrdersPreview {
     return { restored: true };
   }
 
-  private update(saved: OrderPreview): OrderMutationResult {
+  private update(saved: OrderPreview, summary: string): OrderMutationResult {
     this.entries.update((items) => items.map((entry) => entry.id === saved.id ? saved : entry));
+    if (summary) this.history.record({ type: 'order', id: saved.id }, summary);
     return { saved };
   }
 

@@ -15,7 +15,9 @@ import { OrdersPreview } from '../encomendas/orders-preview';
 import { ProductsPreview, type ProductSize } from '../produtos/products-preview';
 import { ContactsPreview } from '../clientes-lojas/contacts-preview';
 import { HorizontalDragScroll } from '../../shared/directives/horizontal-drag-scroll';
-import { formatMoney, normalizeSearch } from '../../shared/utils/presentation';
+import { RecordHistoryDialog } from '../../shared/components/record-history-dialog/record-history-dialog';
+import { HistoryPreview } from '../../shared/history/history-preview';
+import { formatCalendarDate, formatMeasure, formatMoney, normalizeSearch } from '../../shared/utils/presentation';
 import { CashLedgerPreview, type PaymentMethodPreview, validCashDate, validMoney } from '../financeiro/cash-ledger-preview';
 
 type ColumnId = 'quote' | 'confirmed' | 'printing' | 'ready' | 'with-store' | 'awaiting-settlement' | 'partial-settlement' | 'partially-returned' | 'settled' | 'returned';
@@ -63,6 +65,10 @@ const stages: { id: ColumnId; label: string }[] = [
   { id: 'settled', label: 'Acertadas' },
   { id: 'returned', label: 'Devolvidas' },
 ];
+function operationalStageLabel(stage: OperationalStage): string {
+  return stage === 'with-store' ? 'Entregue à loja' : stages.find((entry) => entry.id === stage)?.label ?? '';
+}
+
 const nextAction: Record<OperationalStage, { target: OperationalStage; label: string } | null> = {
   quote: { target: 'confirmed', label: 'Confirmar consignação' },
   confirmed: { target: 'printing', label: 'Iniciar impressão' },
@@ -138,12 +144,32 @@ export function consignmentStatus(card: Consignment): string {
 @Injectable({ providedIn: 'root' })
 export class ConsignmentsPreview {
   private readonly cashLedger = inject(CashLedgerPreview);
+  private readonly history = inject(HistoryPreview);
   private readonly inventory = inject(FilamentsPreview);
-  readonly entries = signal<Consignment[]>(examples.map(({ column, ...card }) => ({
+  private readonly cards = signal<Consignment[]>(examples.map(({ column, ...card }) => ({
     ...card,
     stage: initialStage(column),
     productId: exampleProductIds.get(card.product), sizeId: exampleSizeIds.get(card.product),
   })));
+  readonly entries = this.cards.asReadonly();
+
+  create(input: Pick<Consignment, 'store' | 'contactId' | 'product' | 'productId' | 'sizeId' | 'marginId' | 'quantity' | 'unitPrice'>): Consignment {
+    const nextNumber = Math.max(0, ...this.entries().map((card) => Number(card.number.replace(/^#C-/, '')) || 0)) + 1;
+    const saved: Consignment = {
+      ...input, number: `#C-${String(nextNumber).padStart(3, '0')}`, stage: 'quote', sold: 0, returned: 0, received: 0,
+    };
+    this.cards.update((items) => [...items, saved]);
+    this.history.record({ type: 'consignment', id: saved.number },
+      `Consignação criada para ${saved.store} · ${saved.quantity} ${saved.quantity === 1 ? 'unidade' : 'unidades'} de ${saved.product} · ${formatMoney(saved.unitPrice)} por unidade`);
+    return saved;
+  }
+
+  saveChange(saved: Consignment, summary: string): { saved: Consignment } | { error: string } {
+    if (!this.entries().some((entry) => entry.number === saved.number)) return { error: 'Esta consignação não está mais disponível.' };
+    this.cards.update((items) => items.map((item) => item.number === saved.number ? saved : item));
+    this.history.record({ type: 'consignment', id: saved.number }, summary);
+    return { saved };
+  }
 
   recordFailure(number: string, input: { date: string; quantity: number; reason: string; materialMode?: 'whole' | 'manual'; materials: { filamentId: string; grams: number }[]; hours: number }): { saved: Consignment } | { error: string } {
     const card = this.entries().find((entry) => entry.number === number);
@@ -157,9 +183,10 @@ export class ConsignmentsPreview {
     const energy = latestEnergySetting();
     const energyCost = cents((energy?.averagePowerW ?? 0) / 1000 * input.hours * (energy?.tariffPerKwh ?? 0));
     const failure: ConsignmentFailurePreview = { id: crypto.randomUUID(), materialMode: input.materialMode ?? 'whole', date: input.date, quantity: input.quantity, reason: input.reason.trim().slice(0, 500), materials, hours: input.hours, materialCost, energyCost, totalCost: cents(materialCost + energyCost) };
-    const saved = { ...card, failures: [...(card.failures ?? []), failure], retryPending: true };
-    this.entries.update((items) => items.map((entry) => entry.number === number ? saved : entry));
-    return { saved };
+    const loss = failure.materialMode === 'manual' ? 'Perda parcial' : `${failure.quantity} ${failure.quantity === 1 ? 'peça perdida' : 'peças perdidas'}`;
+    const reason = failure.reason ? ` · Motivo: ${failure.reason}` : '';
+    return this.saveChange({ ...card, failures: [...(card.failures ?? []), failure], retryPending: true },
+      `Falha de impressão em ${card.product} · ${formatCalendarDate(failure.date)} · ${loss} · ${this.inventory.describeConsumption(failure.materials)} · ${formatMeasure(failure.hours)} h${reason}`);
   }
 
   startRetry(number: string, materials: { filamentId: string; grams: number }[]): { saved: Consignment } | { error: string } {
@@ -168,9 +195,8 @@ export class ConsignmentsPreview {
     if (!materials.length || materials.some((line) => !validHundredth(line.grams) || line.grams <= 0) || new Set(materials.map((line) => line.filamentId)).size !== materials.length) return { error: 'Informe filamentos distintos e gramas positivas para a nova tentativa.' };
     const result = this.inventory.consume(new Map(materials.map((line) => [line.filamentId, line.grams])));
     if ('error' in result) return result;
-    const saved = { ...card, retryPending: false };
-    this.entries.update((items) => items.map((entry) => entry.number === number ? saved : entry));
-    return { saved };
+    return this.saveChange({ ...card, retryPending: false },
+      `Nova tentativa iniciada · Baixa adicional de ${this.inventory.describeConsumption(materials)}`);
   }
 
   recordPayment(number: string, amount: number, date: string, method: PaymentMethodPreview, note = ''): { saved: Consignment } | { error: string } {
@@ -180,15 +206,16 @@ export class ConsignmentsPreview {
     if (!validMoney(amount) || amount > pending) return { error: `Informe um valor maior que zero e até ${formatMoney(pending)}, com duas casas decimais.` };
     const receipt = this.cashLedger.addReceipt({ date, amount, origin: 'consignment', reference: card.number, party: card.store, method, note });
     if ('error' in receipt) return receipt;
-    const saved = { ...card, received: cents(card.received + amount) };
-    this.entries.update((items) => items.map((entry) => entry.number === number ? saved : entry));
-    return { saved };
+    const received = cents(card.received + amount);
+    const remaining = cents(pending - amount);
+    return this.saveChange({ ...card, received },
+      `Recebimento de ${formatMoney(amount)} em ${formatCalendarDate(date)} (${method}) · Total recebido ${formatMoney(received)} · A receber das vendas ${formatMoney(remaining)}`);
   }
 }
 
 @Component({
   selector: 'app-consignado',
-  imports: [FormsModule, HlmButton, HlmCheckbox, HlmCard, HlmInput, HorizontalDragScroll, ...HlmDialogImports, ...HlmNativeSelectImports],
+  imports: [FormsModule, HlmButton, HlmCheckbox, HlmCard, HlmInput, HorizontalDragScroll, RecordHistoryDialog, ...HlmDialogImports, ...HlmNativeSelectImports],
   templateUrl: './consignado.html',
   styleUrl: './consignado.css',
 })
@@ -247,7 +274,7 @@ export class Consignado {
     ...stage, cards: this.filtered().filter((card) => visualColumn(card) === stage.id),
   })));
   protected readonly money = formatMoney;
-  protected readonly measure = (value: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value);
+  protected readonly measure = formatMeasure;
   protected readonly filaments = this.inventory.filaments;
   protected sizeFor(card: Consignment): ProductSize | undefined {
     return this.products().find((product) => product.id === card.productId)?.sizes.find((size) => size.id === card.sizeId);
@@ -276,13 +303,16 @@ export class Consignado {
   protected saveConsumption(): void {
     const card = this.selected();
     if (!card || card.stage !== 'quote' || !card.productId || !card.sizeId) return;
+    if (!this.consumptionChanged(card)) return;
     const lines = this.consumptionDraft.enabled ? this.consumptionDraft.lines : null;
     if (lines && (!lines.length || lines.some((line) => !this.filaments().some((filament) => filament.id === line.filamentId) || line.grams === null || !Number.isFinite(line.grams) || line.grams <= 0 || !Number.isSafeInteger(Math.round(line.grams * 100)) || Math.abs(line.grams * 100 - Math.round(line.grams * 100)) > 0.000001) || new Set(lines.map((line) => line.filamentId)).size !== lines.length)) {
       this.error.set('Informe pelo menos um filamento cadastrado, com gramas positivas e até duas casas decimais, sem repetições.');
       return;
     }
     const updated = { ...card, filamentConsumptionOverride: lines?.map((line) => ({ filamentId: line.filamentId, grams: line.grams! })) ?? null };
-    this.update(updated, 'Consumo de filamento para baixa no estoque atualizado.');
+    const previous = this.inventory.describeConsumption(card.filamentConsumptionOverride ?? []);
+    const next = this.inventory.describeConsumption(updated.filamentConsumptionOverride ?? []);
+    this.update(updated, 'Consumo de filamento para baixa no estoque atualizado.', `Consumo de estoque · ${previous} → ${next}`);
     this.consumptionDraft = this.draftFor(updated);
   }
   protected createSizes() { return this.products().find((product) => product.id === this.createProductId)?.sizes ?? []; }
@@ -314,10 +344,11 @@ export class Consignado {
     if (!this.margins.some((margin) => margin.id === this.createMarginId)) { this.createError.set('Escolha uma margem cadastrada em Precificação.'); return; }
     const price = this.createPrice();
     if (!price) { this.createError.set('Não foi possível calcular o preço. Confira o tamanho, os filamentos e a energia cadastrados.'); return; }
-    const nextNumber = Math.max(0, ...this.entries().map((card) => Number(card.number.replace(/^#C-/, '')) || 0)) + 1;
     const contact = this.contacts.contacts().find((entry) => normalizeSearch(entry.name) === normalizeSearch(this.createStore));
-    const card: Consignment = { number: `#C-${String(nextNumber).padStart(3, '0')}`, store: this.createStore, contactId: contact?.id, product: product.name, productId: product.id, sizeId: this.createSizeId, marginId: this.createMarginId!, stage: 'quote', quantity: this.createQuantity, sold: 0, returned: 0, unitPrice: price.unitPrice, received: 0 };
-    this.entries.update((items) => [...items, card]);
+    const card = this.consignments.create({
+      store: this.createStore, contactId: contact?.id, product: product.name, productId: product.id,
+      sizeId: this.createSizeId, marginId: this.createMarginId!, quantity: this.createQuantity, unitPrice: price.unitPrice,
+    });
     this.query.set('');
     this.selectedNumber.set(card.number);
     this.creating.set(false);
@@ -364,7 +395,7 @@ export class Consignado {
   protected remaining(card: Consignment): number { return card.quantity - card.sold - card.returned; }
   protected pending(card: Consignment): number { return Math.max(0, cents(this.soldValue(card) - card.received)); }
   protected operationalLabel(card: Consignment): string {
-    return card.stage === 'with-store' ? 'Entregue à loja' : stages.find((stage) => stage.id === card.stage)?.label ?? '';
+    return operationalStageLabel(card.stage);
   }
 
   protected advance(): void {
@@ -372,6 +403,7 @@ export class Consignado {
     const action = card && nextAction[card.stage];
     if (!card || !action) return;
     if (card.retryPending) { this.error.set('Inicie uma nova tentativa antes de avançar a consignação.'); return; }
+    const summary = `Etapa · ${operationalStageLabel(card.stage)} → ${operationalStageLabel(action.target)}`;
     if (action.target === 'confirmed' && card.productId && card.sizeId) {
       if (this.consumptionChanged(card)) { this.error.set('Salve o consumo real antes de confirmar a consignação.'); return; }
       const size = this.catalog.products().find((product) => product.id === card.productId)?.sizes.find((entry) => entry.id === card.sizeId);
@@ -391,10 +423,10 @@ export class Consignado {
       if ('error' in filamentResult) { this.error.set(filamentResult.error); return; }
       const unitResult = this.unitInventory.consume(unitRequirements);
       if ('error' in unitResult) { this.inventory.restore(filamentRequirements); this.error.set(unitResult.error); return; }
-      this.update({ ...card, stage: action.target, stockConsumption: [...filamentRequirements].map(([filamentId, grams]) => ({ filamentId, grams })) }, `${action.label} registrada nesta prévia.`);
+      this.update({ ...card, stage: action.target, stockConsumption: [...filamentRequirements].map(([filamentId, grams]) => ({ filamentId, grams })) }, `${action.label} registrada nesta prévia.`, summary);
       return;
     }
-    this.update({ ...card, stage: action.target }, `${action.label} registrada nesta prévia.`);
+    this.update({ ...card, stage: action.target }, `${action.label} registrada nesta prévia.`, summary);
   }
 
   protected addFailureMaterial(): void { this.failureMaterials.push({ filamentId: '', grams: null }); }
@@ -451,7 +483,9 @@ export class Consignado {
       return;
     }
     this.saleQuantity = null;
-    this.update({ ...card, sold: card.sold + quantity }, `${quantity} ${quantity === 1 ? 'unidade vendida registrada' : 'unidades vendidas registradas'}.`);
+    const sold = card.sold + quantity;
+    const notice = `${quantity} ${quantity === 1 ? 'unidade vendida registrada' : 'unidades vendidas registradas'}.`;
+    this.update({ ...card, sold }, notice, `${notice} Total vendido de ${card.sold} para ${sold} un.`);
   }
 
   protected recordReturn(): void {
@@ -463,7 +497,9 @@ export class Consignado {
       return;
     }
     this.returnQuantity = null;
-    this.update({ ...card, returned: card.returned + quantity }, `${quantity} ${quantity === 1 ? 'unidade devolvida registrada' : 'unidades devolvidas registradas'}.`);
+    const returned = card.returned + quantity;
+    const notice = `${quantity} ${quantity === 1 ? 'unidade devolvida registrada' : 'unidades devolvidas registradas'}.`;
+    this.update({ ...card, returned }, notice, `${notice} Total devolvido de ${card.returned} para ${returned} un.`);
   }
 
   protected recordPayment(): void {
@@ -478,10 +514,11 @@ export class Consignado {
     this.notice.set(`Recebimento de ${this.money(amount!)} registrado.`);
   }
 
-  private update(card: Consignment, notice: string): void {
-    const previous = this.entries().find((item) => item.number === card.number);
+  private update(card: Consignment, notice: string, summary: string): void {
+    const previous = this.selected();
+    const result = this.consignments.saveChange(card, summary);
+    if ('error' in result) { this.error.set(result.error); return; }
     if (previous && visualColumn(previous) !== visualColumn(card)) this.columnChanged = true;
-    this.entries.update((items) => items.map((item) => item.number === card.number ? card : item));
     this.error.set('');
     this.notice.set(notice);
   }

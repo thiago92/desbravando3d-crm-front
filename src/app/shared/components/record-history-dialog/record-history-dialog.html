@@ -1,0 +1,65 @@
+<hlm-dialog autoFocus="dialog" (closed)="record.set(null)">
+  <hlm-dialog-content
+    *hlmDialogPortal
+    closeLabel="Fechar histórico"
+    class="flex max-h-[90dvh] w-[min(94vw,720px)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+  >
+    <hlm-dialog-header class="shrink-0 border-b border-border px-4 py-4 pr-12 text-start sm:px-6 sm:pr-14">
+      <h2 hlmDialogTitle class="text-xl font-semibold">Histórico</h2>
+      <p hlmDialogDescription class="break-words">{{ record()?.label }}</p>
+    </hlm-dialog-header>
+
+    @if (results(); as history) {
+      @if (history.total > 0) {
+        <div #scrollArea class="min-h-0 overflow-auto" tabindex="0" role="region" aria-label="Eventos do histórico">
+          <table hlmTable>
+            <thead hlmTHead class="sticky top-0 bg-muted">
+              <tr hlmTr>
+                <th hlmTh scope="col" aria-sort="descending" class="whitespace-normal ps-4 sm:ps-6">Data e hora</th>
+                <th hlmTh scope="col">Usuário</th>
+                <th hlmTh scope="col" class="pe-4 sm:pe-6">O que mudou</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (event of history.events; track event.id) {
+                <tr hlmTr>
+                  <td hlmTd class="ps-4 align-top whitespace-normal tabular-nums text-muted-foreground sm:ps-6">
+                    <time [attr.datetime]="event.occurredAt">{{ dateTime(event.occurredAt) }}</time>
+                  </td>
+                  <td hlmTd class="align-top whitespace-normal">{{ event.actor }}</td>
+                  <td hlmTd class="pe-4 align-top whitespace-normal wrap-anywhere sm:pe-6">{{ event.summary }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-6">
+          <div class="flex items-center gap-2">
+            <label [for]="pageSizeSelect.selectId()" class="text-sm text-muted-foreground">Linhas por página</label>
+            <hlm-native-select #pageSizeSelect size="sm" [value]="pageSize().toString()" (valueChange)="changePageSize($event, scrollArea)">
+              @for (size of pageSizes; track size) {
+                <option hlmNativeSelectOption [value]="size.toString()">{{ size }}</option>
+              }
+            </hlm-native-select>
+          </div>
+          <nav hlmPagination ariaLabel="Páginas do histórico" class="m-0 w-auto">
+            <ul hlmPaginationContent>
+              <li hlmPaginationItem>
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="page() === 1" (click)="changePage(page() - 1, scrollArea)">Anterior</button>
+              </li>
+              <li hlmPaginationItem>
+                <span role="status" class="px-1 text-sm whitespace-nowrap text-muted-foreground">Página {{ page() }} de {{ lastPage() }}</span>
+              </li>
+              <li hlmPaginationItem>
+                <button hlmBtn type="button" variant="outline" size="sm" [disabled]="page() === lastPage()" (click)="changePage(page() + 1, scrollArea)">Próxima</button>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      } @else {
+        <p class="p-6 text-center text-sm text-muted-foreground">Nenhum evento registrado.</p>
+      }
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

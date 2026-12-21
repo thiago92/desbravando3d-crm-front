@@ -150,6 +150,10 @@ describe('Encomendas: prévia do kanban', () => {
     expect(dialog.textContent).toContain('Cancelada');
     expect(dialog.textContent).toContain('Cliente desistiu');
     expect(dialog.querySelector('#order-discount')).toBeNull();
+    await clickText('Histórico');
+    const history = root.querySelectorAll('[role="dialog"]')[1]!;
+    expect(history.textContent).toContain('Encomenda cancelada');
+    expect(history.textContent).toContain('Cliente desistiu');
   });
 
   it('mostra campos de consumo real somente ao marcar cada produto e mantém o preço', async () => {
@@ -209,6 +213,33 @@ describe('Encomendas: prévia do kanban', () => {
     expect(after.total).toBeLessThan(before.total);
     expect(TestBed.inject(OrdersPreview).orders()[0].stage).toBe('request');
     expect(root.querySelector('[data-stage="request"]')?.textContent).toContain('Maria Silva');
+
+    const orderDialog = root.querySelector<HTMLElement>('[role="dialog"]')!;
+    const opener = orderDialog.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+    opener.focus();
+    await clickText('Histórico');
+    const dialogs = root.querySelectorAll<HTMLElement>('[role="dialog"]');
+    expect(dialogs).toHaveLength(2);
+    const history = dialogs[1];
+    expect(history.textContent).toContain('Encomenda #014');
+    const rows = history.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Desconto de 0% para 10%');
+    expect(rows[0].textContent).toContain('Usuário não identificado');
+    expect(rows[0].querySelector('time[datetime]')).not.toBeNull();
+    expect(rows[1].textContent).toContain('Usuário de exemplo');
+
+    history.querySelector<HTMLButtonElement>('[hlmdialogclose]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(root.querySelector('[role="dialog"]')).toBe(orderDialog);
+    expect(document.activeElement).toBe(opener);
+    await clickText('Fechar');
+
+    await openOrder('#015');
+    await clickText('Histórico');
+    expect(root.querySelectorAll('[role="dialog"]')[1]?.textContent).toContain('Nenhum evento registrado.');
   });
 
   it('mostra os botões de progressão na modal e move o cartão até Entregues com pagamento pendente', async () => {

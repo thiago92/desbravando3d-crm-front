@@ -74,7 +74,11 @@
       }
       @if (selected(); as card) {
         <hlm-dialog-header>
-          <h2 hlmDialogTitle class="pr-8 text-xl font-semibold">Consignação {{ card.number }}</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3 pr-8">
+            <h2 hlmDialogTitle class="text-xl font-semibold">Consignação {{ card.number }}</h2>
+            <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog"
+              (click)="historyDialog.open({ type: 'consignment', id: card.number }, 'Consignação ' + card.number)">Histórico</button>
+          </div>
           <p hlmDialogDescription class="text-sm text-muted-foreground">Detalhes fictícios para validar a apresentação do consignado.</p>
         </hlm-dialog-header>
 
@@ -208,4 +212,6 @@
       }
     </hlm-dialog-content>
   </hlm-dialog>
+
+  <app-record-history-dialog #historyDialog />
 </section>

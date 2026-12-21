@@ -135,7 +135,14 @@
       }
       @if (selected(); as order) {
         <hlm-dialog-header>
-          <div class="flex flex-wrap items-center justify-between gap-3 pr-8"><h2 hlmDialogTitle class="text-xl font-semibold">Encomenda {{ order.number }}</h2><button hlmBtn variant="outline" size="sm" type="button" (click)="openCalculator()">Abrir calculadora</button></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 pr-8">
+            <h2 hlmDialogTitle class="text-xl font-semibold">Encomenda {{ order.number }}</h2>
+            <div class="flex flex-wrap gap-2">
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="openCalculator()">Abrir calculadora</button>
+              <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog"
+                (click)="historyDialog.open({ type: 'order', id: order.id }, 'Encomenda ' + order.number)">Histórico</button>
+            </div>
+          </div>
           <p hlmDialogDescription class="text-sm text-muted-foreground">Consulte os itens e acompanhe a etapa da encomenda nesta prévia.</p>
         </hlm-dialog-header>
         <div>
@@ -349,6 +356,8 @@
       }
     </hlm-dialog-content>
   </hlm-dialog>
+
+  <app-record-history-dialog #historyDialog />
 
   <hlm-dialog #calculatorDialog autoFocus="dialog">
     <hlm-dialog-content *hlmDialogPortal closeLabel="Fechar calculadora" class="max-h-[90dvh] w-[min(96vw,900px)] max-w-none overflow-auto sm:max-w-none">

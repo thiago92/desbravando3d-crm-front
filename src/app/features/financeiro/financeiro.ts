@@ -7,10 +7,11 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
-import { normalizeSearch, formatMoney } from '../../shared/utils/presentation';
+import { RecordHistoryDialog } from '../../shared/components/record-history-dialog/record-history-dialog';
+import { normalizeSearch, formatCalendarDate, formatMoney } from '../../shared/utils/presentation';
 import { OrdersPreview } from '../encomendas/orders-preview';
 import { ConsignmentsPreview, type Consignment } from '../consignado/consignado';
-import { CashLedgerPreview, type CashEntryPreview, type PaymentMethodPreview } from './cash-ledger-preview';
+import { CashLedgerPreview, cashHistoryReference, cashScopeLabels, type CashEntryPreview, type CashScope, type PaymentMethodPreview } from './cash-ledger-preview';
 
 type Receivable = {
   kind: 'order' | 'consignment';
@@ -30,12 +31,12 @@ const roundMoney = (amount: number): number => Math.round((amount + Number.EPSIL
 
 @Component({
   selector: 'app-financeiro',
-  imports: [FormsModule, HlmButton, HlmInput, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmTableImports, ...HlmToggleGroupImports],
+  imports: [FormsModule, HlmButton, HlmInput, RecordHistoryDialog, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmTableImports, ...HlmToggleGroupImports],
   templateUrl: './financeiro.html',
 })
 export class Financeiro {
   @ViewChild('receiptDialog') private receiptDialog?: HlmDialog;
-  @ViewChild('expenseDialog') private expenseDialog?: HlmDialog;
+  @ViewChild('movementDialog') private movementDialog?: HlmDialog;
   private readonly ordersPreview = inject(OrdersPreview);
   private readonly consignmentsPreview = inject(ConsignmentsPreview);
   private readonly ledger = inject(CashLedgerPreview);
@@ -44,23 +45,30 @@ export class Financeiro {
   protected readonly from = signal(localDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
   protected readonly to = signal(localDate());
   protected readonly search = signal('');
+  protected readonly scope = signal<'all' | CashScope>('all');
   protected readonly view = signal<'receivables' | 'transactions' | 'expenses'>('receivables');
   protected readonly notice = signal('');
   protected readonly receiptError = signal('');
-  protected readonly expenseError = signal('');
+  protected readonly movementError = signal('');
+  protected readonly movementSaved = signal(false);
+  protected movementScope: CashScope = 'business';
+  protected readonly movementKind = signal<CashEntryPreview['kind']>('expense');
+  protected readonly movementLabel = computed(() => this.movementKind() === 'receipt' ? 'entrada' : 'saída');
   protected readonly selectedReceivable = signal<Receivable | null>(null);
   protected receiptAmount: number | null = null;
   protected receiptDate = localDate();
   protected receiptMethod: PaymentMethodPreview = 'Não informado';
   protected receiptNote = '';
-  protected expenseDescription = '';
-  protected expenseCategory = '';
-  protected expenseAmount: number | null = null;
-  protected expenseDate = localDate();
-  protected expenseMethod: PaymentMethodPreview = 'Não informado';
-  protected expenseNote = '';
+  protected movementDescription = '';
+  protected movementCategory = '';
+  protected movementAmount: number | null = null;
+  protected movementDate = localDate();
+  protected movementMethod: PaymentMethodPreview = 'Não informado';
+  protected movementNote = '';
   protected readonly money = formatMoney;
-  protected readonly date = (value: string) => new Intl.DateTimeFormat('pt-BR').format(new Date(`${value}T12:00:00`));
+  protected readonly cashHistoryReference = cashHistoryReference;
+  protected readonly cashScopeLabels = cashScopeLabels;
+  protected readonly date = formatCalendarDate;
   protected readonly validPeriod = computed(() => !!this.from() && !!this.to() && this.from() <= this.to());
 
   protected readonly receivables = computed<Receivable[]>(() => {
@@ -86,9 +94,13 @@ export class Financeiro {
     return [...orders, ...consignments].sort((a, b) => b.pending - a.pending);
   });
   protected readonly pendingTotal = computed(() => roundMoney(this.receivables().reduce((sum, row) => sum + row.pending, 0)));
-  protected readonly transactionsInPeriod = computed(() => this.validPeriod() ? this.ledger.transactions()
-    .filter((entry) => entry.date >= this.from() && entry.date <= this.to())
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) : []);
+  protected readonly transactionsInPeriod = computed(() => {
+    if (!this.validPeriod()) return [];
+    const scope = this.scope();
+    return this.ledger.transactions()
+      .filter((entry) => entry.date >= this.from() && entry.date <= this.to() && (scope === 'all' || (entry.scope ?? 'business') === scope))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  });
   protected readonly receivedInPeriod = computed(() => roundMoney(this.transactionsInPeriod().filter((entry) => entry.kind === 'receipt').reduce((sum, entry) => sum + entry.amount, 0)));
   protected readonly paidInPeriod = computed(() => roundMoney(this.transactionsInPeriod().filter((entry) => entry.kind === 'expense').reduce((sum, entry) => sum + entry.amount, 0)));
   protected readonly cashChange = computed(() => roundMoney(this.receivedInPeriod() - this.paidInPeriod()));
@@ -101,6 +113,12 @@ export class Financeiro {
     const entries = this.view() === 'expenses' ? this.transactionsInPeriod().filter((entry) => entry.kind === 'expense') : this.transactionsInPeriod();
     return entries.filter((entry) => normalizeSearch(`${entry.description} ${entry.reference ?? ''} ${entry.party ?? ''} ${entry.category ?? ''} ${entry.note ?? ''}`).includes(term));
   });
+
+  protected setScope(value: unknown): void {
+    if (value !== 'all' && value !== 'business' && value !== 'personal') return;
+    this.scope.set(value);
+    if (value === 'personal' && this.view() === 'receivables') this.setView('transactions');
+  }
 
   protected setView(value: unknown): void {
     if (value === 'receivables' || value === 'transactions' || value === 'expenses') { this.view.set(value); this.search.set(''); }
@@ -124,26 +142,32 @@ export class Financeiro {
     this.notice.set(`Recebimento de ${this.money(this.receiptAmount!)} registrado para ${row.reference}.`);
     this.receiptDialog?.close();
   }
-  protected openExpense(): void {
-    this.expenseDescription = '';
-    this.expenseCategory = '';
-    this.expenseAmount = null;
-    this.expenseDate = localDate();
-    this.expenseMethod = 'Não informado';
-    this.expenseNote = '';
-    this.expenseError.set('');
-    this.expenseDialog?.open();
+  protected openMovement(kind: CashEntryPreview['kind']): void {
+    this.movementKind.set(kind);
+    this.movementScope = this.scope() === 'personal' ? 'personal' : 'business';
+    this.movementDescription = '';
+    this.movementCategory = '';
+    this.movementAmount = null;
+    this.movementDate = localDate();
+    this.movementMethod = 'Não informado';
+    this.movementNote = '';
+    this.movementError.set('');
+    this.movementSaved.set(false);
+    this.movementDialog?.open();
   }
-  protected saveExpense(): void {
-    const result = this.ledger.addExpense({ date: this.expenseDate, amount: this.expenseAmount ?? NaN, description: this.expenseDescription, category: this.expenseCategory, method: this.expenseMethod, note: this.expenseNote });
-    if ('error' in result) { this.expenseError.set(result.error); return; }
-    this.notice.set(`Despesa de ${this.money(result.saved.amount)} registrada.`);
-    this.expenseDialog?.close();
+  protected saveMovement(): void {
+    if (this.movementSaved()) return;
+    const result = this.ledger.addMovement(this.movementKind(), { date: this.movementDate, amount: this.movementAmount ?? NaN, description: this.movementDescription, category: this.movementCategory, method: this.movementMethod, note: this.movementNote }, this.movementScope);
+    if ('error' in result) { this.movementError.set(result.error); return; }
+    this.movementSaved.set(true);
+    if (this.scope() !== 'all') this.setScope(this.movementScope);
+    this.notice.set(`Lançamento de ${this.movementLabel()} no valor de ${this.money(result.saved.amount)} registrado.`);
+    this.movementDialog?.close();
   }
   protected openSource(row: Receivable): void {
     void this.router.navigate([row.kind === 'order' ? '/encomendas' : '/consignado'], { queryParams: { abrir: row.id } });
   }
   protected origin(entry: CashEntryPreview): string {
-    return entry.origin === 'order' ? 'Encomenda' : entry.origin === 'consignment' ? 'Consignado' : entry.category ?? 'Despesa';
+    return entry.origin === 'order' ? 'Encomenda' : entry.origin === 'consignment' ? 'Consignado' : entry.category ?? 'Lançamento manual';
   }
 }

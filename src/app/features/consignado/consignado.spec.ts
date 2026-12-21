@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { Consignado, ConsignmentsPreview } from './consignado';
+import { HistoryPreview } from '../../shared/history/history-preview';
 import { UnitSuppliesPreview } from '../insumos/unit-supplies-preview';
 import { FilamentsPreview } from '../insumos/filaments-preview';
 import { ProductsPreview } from '../produtos/products-preview';
@@ -38,6 +39,10 @@ describe('Consignado: prévia do kanban', () => {
     expect(service.startRetry('#C-012', [{ filamentId: 'filament-preview-2', grams: 30 }])).toMatchObject({ saved: { stage: 'printing', retryPending: false } });
     expect(inventory.filaments().find((entry) => entry.id === 'filament-preview-2')!.balanceGrams).toBe(before - 30);
     expect(service.recordFailure('#C-013', { ...input, materials: [{ filamentId: 'filament-preview-1', grams: 10 }] })).toMatchObject({ saved: { stage: 'ready', retryPending: true } });
+    const history = TestBed.inject(HistoryPreview).list({ type: 'consignment', id: '#C-012' }, 1, 10);
+    expect(history.total).toBe(2);
+    expect(history.events[0].summary).toContain('Nova tentativa iniciada');
+    expect(history.events[1].summary).toContain('Falha de adesão');
   });
   it('registra falha de parte da peça sem contabilizar peça inteira perdida', () => {
     const service = TestBed.inject(ConsignmentsPreview);
@@ -294,6 +299,29 @@ describe('Consignado: prévia do kanban', () => {
     await click('Registrar recebimento');
     expect(document.querySelector('[data-stage="partially-returned"] [aria-label^="Ver consignação #C-010"]')).not.toBeNull();
     expect(dialog.textContent).toContain('R$ 0,00');
+
+    const historyButton = dialog.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+    historyButton.focus();
+    await click('Histórico');
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+    expect(dialogs).toHaveLength(2);
+    const history = dialogs[1];
+    expect(history.textContent).toContain('Consignação #C-010');
+    expect(history.querySelectorAll('tbody tr')).toHaveLength(10);
+    expect(history.querySelectorAll('tbody time[datetime]')).toHaveLength(10);
+    expect(history.textContent).toContain('Usuário não identificado');
+    expect(history.textContent).toContain('Filamento vermelho (110 g)');
+    expect(history.textContent).toContain('Prontas para entrega → Entregue à loja');
+    expect(history.textContent).toContain('Total vendido de 0 para 5 un.');
+    expect(history.textContent).toContain('Total devolvido de 0 para 7 un.');
+    expect(history.textContent).toContain('Recebimento de R$ 94,40');
+
+    history.querySelector<HTMLButtonElement>('[hlmdialogclose]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(document.activeElement).toBe(historyButton);
+
     await click('Fechar');
     expect(document.activeElement).toBe(document.querySelector('.kanban-board'));
   });
@@ -327,5 +355,7 @@ describe('Consignado: prévia do kanban', () => {
     fixture.detectChanges();
     expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('R$ 97,92');
     expect(dialog.textContent).toContain('R$ 97,92');
+    const history = TestBed.inject(HistoryPreview).list({ type: 'consignment', id: '#C-014' }, 1, 10);
+    expect(history.total).toBe(0);
   });
 });

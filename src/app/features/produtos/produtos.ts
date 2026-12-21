@@ -15,11 +15,12 @@ import { FilamentsPreview } from '../insumos/filaments-preview';
 import { UnitSuppliesPreview } from '../insumos/unit-supplies-preview';
 import { FinishedProductsPreview } from './finished-products-preview';
 import { PrintCalculator } from '../calculadora/print-calculator/print-calculator';
+import { RecordHistoryDialog } from '../../shared/components/record-history-dialog/record-history-dialog';
 import { formatMeasure, formatMoney, normalizeSearch } from '../../shared/utils/presentation';
 
 @Component({
   selector: 'app-produtos',
-  imports: [FormsModule, ProductGallery, PrintCalculator, HlmButton, HlmInput, ...HlmDialogImports, ...HlmTableImports, ...HlmToggleGroupImports, ...HlmRadioGroupImports, ...HlmNativeSelectImports, HlmTextarea, HlmCheckbox],
+  imports: [FormsModule, ProductGallery, PrintCalculator, RecordHistoryDialog, HlmButton, HlmInput, ...HlmDialogImports, ...HlmTableImports, ...HlmToggleGroupImports, ...HlmRadioGroupImports, ...HlmNativeSelectImports, HlmTextarea, HlmCheckbox],
   templateUrl: './produtos.html',
   styleUrl: './produtos.css',
 })

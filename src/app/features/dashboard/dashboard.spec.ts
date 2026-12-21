@@ -24,12 +24,16 @@ describe('Dashboard', () => {
     const date = dateKey(new Date());
     ledger.addReceipt({ date, amount: 12, origin: 'order', reference: '#011', party: 'Cliente', method: 'Pix' });
     ledger.addExpense({ date, amount: 5, description: 'Filamento', category: 'Insumos', method: 'Pix' });
+    ledger.addMovement('receipt', { date, amount: 3000, description: 'Salário', category: 'Salários', method: 'Pix' }, 'personal');
+    ledger.addMovement('expense', { date, amount: 150, description: 'Conta de luz', category: 'Moradia', method: 'Pix' }, 'personal');
     fixture.detectChanges();
     expect(root.querySelector('[aria-label="Indicadores do dashboard"]')?.textContent).toContain('R$\u00a012,00');
     expect(root.querySelector('[aria-label="Indicadores do dashboard"]')?.textContent).toContain('R$\u00a05,00');
     expect(root.querySelector('[aria-label="Indicadores do dashboard"]')?.textContent).toContain('R$\u00a07,00');
     expect(root.querySelector('[aria-labelledby="sources-title"]')?.textContent).toContain('Encomendas');
     expect(root.querySelector('[aria-labelledby="expenses-title"]')?.textContent).toContain('Insumos');
+    expect(root.textContent).not.toContain('Moradia');
+    expect(root.querySelector('[aria-label="Indicadores do dashboard"]')?.textContent).not.toContain('3.000,00');
     const orders = TestBed.inject(OrdersPreview);
     const printing = orders.orders().find((order) => order.number === '#009')!;
     expect(orders.recordFailure(printing.id, { date, itemIndex: 0, quantity: 1, reason: 'Falha de adesão', materials: [{ filamentId: 'filament-preview-2', grams: 20 }], hours: 2 })).toHaveProperty('saved');

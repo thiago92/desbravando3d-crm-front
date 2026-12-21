@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { HistoryPreview } from '../../shared/history/history-preview';
 import { normalizeSearch } from '../../shared/utils/presentation';
 
 export type ContactTypePreview = {
@@ -19,6 +20,7 @@ type CreateTypeResult = { saved: ContactTypePreview } | { error: string };
 
 @Injectable({ providedIn: 'root' })
 export class ContactsPreview {
+  private readonly history = inject(HistoryPreview);
   private readonly entries = signal<ContactPreview[]>([]);
   readonly contacts = this.entries.asReadonly();
   private readonly typeEntries = signal<ContactTypePreview[]>([
@@ -41,7 +43,8 @@ export class ContactsPreview {
   create(input: NewContact, existing: ContactPreview[]): CreateResult {
     const name = input.name.trim();
     if (!name || name.length > 120) return { error: 'Informe um nome de até 120 caracteres.' };
-    if (!this.typeEntries().some((type) => type.id === input.typeId)) return { error: 'Escolha o tipo de cliente.' };
+    const type = this.typeEntries().find((entry) => entry.id === input.typeId);
+    if (!type) return { error: 'Escolha o tipo de cliente.' };
     const key = normalizeSearch(name);
     if (existing.some((contact) => normalizeSearch(contact.name) === key)) {
       return { error: 'Já existe um contato com esse nome nesta prévia.' };
@@ -53,6 +56,10 @@ export class ContactsPreview {
     }
     const saved: ContactPreview = { id: crypto.randomUUID(), name, typeId: input.typeId, phone, whatsapp };
     this.entries.update((contacts) => [...contacts, saved]);
+    const details = [`Contato cadastrado · Tipo ${type.name}`];
+    if (phone) details.push('Telefone informado');
+    if (whatsapp) details.push('WhatsApp informado');
+    this.history.record({ type: 'contact', id: saved.id }, details.join(' · '));
     return { saved };
   }
 }

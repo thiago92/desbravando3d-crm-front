@@ -16,6 +16,6 @@ shared/components/<nome>/
 
 Não criar arquivos vazios nem wrappers que apenas repassem as propriedades do Spartan. Componentes Helm permanecem em `libs/ui/`. Componentes específicos de um fluxo ficam em `features/<feature>/components/<nome>/` nas novas extrações; layouts ficam em `layout/`.
 
-No estado atual, esta pasta contém apenas este guia. A galeria/lupa ainda pertence a Produtos e permanece na feature, pois não tem outro consumidor. Só mover um componente para cá quando o compartilhamento for concreto.
+A modal `RecordHistoryDialog` compõe Dialog, Table, Native Select e Pagination do Spartan para consultar o histórico por tipo e ID do registro. Produtos, Insumos, Encomendas, Consignado, Clientes e lojas e as margens de Precificação usam a mesma modal. A galeria e a lupa permanecem na feature de Produtos.
 
 Consultar as regras completas no [AGENTS.md](../../../../AGENTS.md) e o estado das migrações no [README do projeto](../../../../README.md).

@@ -41,7 +41,13 @@
     <hlm-dialog-content *hlmDialogPortal [showCloseButton]="false" class="max-h-[90dvh] w-[min(94vw,720px)] max-w-none gap-0 overflow-auto p-0 sm:max-w-none">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5">
       <h2 hlmDialogTitle id="product-dialog-title" class="min-w-0 flex-1 text-xl font-semibold">{{ editing() ? (selected() ? 'Editar produto' : 'Cadastrar produto') : 'Detalhes do produto' }}</h2>
-      <div class="flex items-center gap-2"><button hlmBtn variant="outline" size="sm" type="button" (click)="openCalculator()">Abrir calculadora</button><button hlmBtn variant="ghost" type="button" aria-label="Fechar produto" (click)="close()">×</button></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="openCalculator()">Abrir calculadora</button>
+        @if (selected(); as product) {
+          <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog" (click)="historyDialog.open({ type: 'product', id: product.id }, product.name)">Histórico</button>
+        }
+        <button hlmBtn variant="ghost" type="button" aria-label="Fechar produto" (click)="close()">×</button>
+      </div>
     </div>
     @if (editing()) {
       <form class="p-5 sm:p-6" (ngSubmit)="save()">
@@ -163,4 +169,6 @@
       <app-print-calculator [embedded]="true" />
     </hlm-dialog-content>
   </hlm-dialog>
+
+  <app-record-history-dialog #historyDialog />
 </section>

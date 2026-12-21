@@ -12,7 +12,7 @@
     <div class="min-w-40"><label for="dashboard-period" class="text-sm font-medium">Período financeiro</label><hlm-native-select class="mt-2 w-full" selectId="dashboard-period" [ngModel]="preset()" (ngModelChange)="selectPreset($event)"><option hlmNativeSelectOption value="month">Este mês</option><option hlmNativeSelectOption value="30">Últimos 30 dias</option><option hlmNativeSelectOption value="90">Últimos 90 dias</option><option hlmNativeSelectOption value="custom">Personalizado</option></hlm-native-select></div>
     <div><label for="dashboard-from" class="text-sm font-medium">De</label><input hlmInput id="dashboard-from" type="date" class="mt-2" [ngModel]="from()" (ngModelChange)="setFrom($event)" /></div>
     <div><label for="dashboard-to" class="text-sm font-medium">Até</label><input hlmInput id="dashboard-to" type="date" class="mt-2" [ngModel]="to()" (ngModelChange)="setTo($event)" /></div>
-    <p class="max-w-sm pb-2 text-xs leading-5 text-muted-foreground">O período filtra os lançamentos financeiros. Encomendas e unidades consignadas mostram a situação atual.</p>
+    <p class="max-w-sm pb-2 text-xs leading-5 text-muted-foreground">O período filtra os lançamentos da empresa. Encomendas e unidades consignadas mostram a situação atual.</p>
   </div>
   @if (!validRange()) { <p role="alert" class="text-sm text-destructive">Escolha um período válido: a data inicial deve ser anterior ou igual à final.</p> }
 

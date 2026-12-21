@@ -17,6 +17,7 @@ describe('Clientes e lojas: tabela de prévia', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.querySelector('[aria-haspopup="dialog"]')).toBeNull();
     const fill = (selector: string, value: string) => {
       const input = dialog.querySelector<HTMLInputElement>(selector)!;
       input.value = value;
@@ -38,6 +39,25 @@ describe('Clientes e lojas: tabela de prévia', () => {
     expect(dialog.textContent).toContain('(11) 99999-8888');
     expect(root.querySelector('tbody')?.textContent).toContain('Loja Nova');
     expect(TestBed.inject(ContactsPreview).contacts()[0]).toMatchObject({ name: 'Loja Nova', typeId: 'store' });
+
+    const historyButton = dialog.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+    historyButton.focus();
+    historyButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+    expect(dialogs).toHaveLength(2);
+    const history = dialogs[1];
+    expect(history.textContent).toContain('Loja Nova');
+    expect(history.textContent).toContain('Contato cadastrado · Tipo Loja · Telefone informado · WhatsApp informado');
+    expect(history.textContent).toContain('Usuário não identificado');
+    expect(history.querySelectorAll('tbody time[datetime]')).toHaveLength(1);
+
+    history.querySelector<HTMLButtonElement>('[hlmdialogclose]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+    expect(document.activeElement).toBe(historyButton);
     dialog.querySelector<HTMLButtonElement>('button[hlmdialogclose]')!.click();
     fixture.detectChanges();
     await fixture.whenStable();

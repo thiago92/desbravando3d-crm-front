@@ -45,7 +45,11 @@
       }
       @if (selected(); as contact) {
         <hlm-dialog-header>
-          <h2 hlmDialogTitle class="pr-8 text-xl font-semibold">{{ contact.name }}</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3 pr-8">
+            <h2 hlmDialogTitle class="min-w-0 break-words text-xl font-semibold">{{ contact.name }}</h2>
+            <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog"
+              (click)="historyDialog.open({ type: 'contact', id: contact.id }, contact.name)">Histórico</button>
+          </div>
           <p hlmDialogDescription class="text-sm text-muted-foreground">{{ typeNameFor(contact.typeId) }} · contato da prévia, agrupado pelo nome.</p>
         </hlm-dialog-header>
         <section aria-label="Contato" class="grid gap-3 sm:grid-cols-2">
@@ -96,4 +100,6 @@
       </form>
     </hlm-dialog-content>
   </hlm-dialog>
+
+  <app-record-history-dialog #historyDialog />
 </section>

@@ -41,7 +41,11 @@ describe('Energia e impressora', () => {
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog).not.toBeNull();
     expect(dialog.querySelectorAll('tbody tr')).toHaveLength(2);
-    expect(dialog.querySelector('tbody')?.textContent).toContain('150 W');
+    const latest = dialog.querySelector('tbody tr')!;
+    expect(latest.textContent).toContain('Usuário não identificado');
+    expect(latest.querySelector('time[datetime]')).not.toBeNull();
+    expect(latest.querySelector('td:nth-child(1)')?.textContent?.replace(/\s+/g, ' ')).toContain('R$ 0,90/kWh → R$ 1,05/kWh');
+    expect(latest.querySelector('td:nth-child(2)')?.textContent?.replace(/\s+/g, ' ')).toContain('150 W → 180 W');
     expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
     dialog.querySelector<HTMLButtonElement>('[aria-label="Fechar histórico"]')!.click();
     fixture.detectChanges();

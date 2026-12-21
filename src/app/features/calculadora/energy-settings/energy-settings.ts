@@ -4,8 +4,9 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmTableImports } from '@spartan-ng/helm/table';
+import { unidentifiedHistoryActor } from '../../../shared/history/history-preview';
 import { formatDateTime, formatMeasure, formatTariff } from '../../../shared/utils/presentation';
-import { energyStorageKey, readEnergySettings } from '../pricing-settings-preview';
+import { EnergySetting, energyStorageKey, readEnergySettings } from '../pricing-settings-preview';
 
 @Component({
   selector: 'app-energy-settings',
@@ -36,6 +37,7 @@ export class EnergySettings {
       tariffPerKwh: tariff,
       averagePowerW: power,
       createdAt: new Date().toISOString(),
+      actor: unidentifiedHistoryActor,
     }];
     this.settings.set(next);
     this.tariffPerKwh = null;
@@ -54,6 +56,11 @@ export class EnergySettings {
 
   protected closeHistory(): void {
     this.historyDialog?.close();
+  }
+
+  protected historyUser(item: EnergySetting): string {
+    if (item.id === 0) return 'Usuário de exemplo';
+    return typeof item.actor === 'string' && item.actor.trim() ? item.actor : unidentifiedHistoryActor;
   }
 
   protected readonly formatDate = formatDateTime;

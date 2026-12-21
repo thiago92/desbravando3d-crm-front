@@ -41,6 +41,7 @@ export class Dashboard {
   private readonly orders = inject(OrdersPreview);
   private readonly consignments = inject(ConsignmentsPreview);
   private readonly ledger = inject(CashLedgerPreview);
+  private readonly businessTransactions = computed(() => this.ledger.transactions().filter((entry) => entry.scope !== 'personal'));
   private readonly filamentPurchases = inject(FilamentPurchasesPreview);
   protected readonly formatMoney = formatMoney;
   protected readonly preset = signal<Preset>('month');
@@ -48,18 +49,19 @@ export class Dashboard {
   protected readonly to = signal(today());
   protected readonly range = computed<DateRange>(() => ({ from: this.from(), to: this.to() }));
   protected readonly validRange = computed(() => !!this.from() && !!this.to() && this.from() <= this.to());
-  protected readonly current = computed(() => this.validRange() ? cashTotals(this.ledger.transactions(), this.range()) : { received: 0, paid: 0, change: 0 });
-  protected readonly previous = computed(() => this.validRange() ? cashTotals(this.ledger.transactions(), previousRange(this.range())) : { received: 0, paid: 0, change: 0 });
+  protected readonly current = computed(() => this.validRange() ? cashTotals(this.businessTransactions(), this.range()) : { received: 0, paid: 0, change: 0 });
+  protected readonly previous = computed(() => this.validRange() ? cashTotals(this.businessTransactions(), previousRange(this.range())) : { received: 0, paid: 0, change: 0 });
   protected readonly comparison = computed(() => ({
     received: percentChange(this.current().received, this.previous().received),
     paid: percentChange(this.current().paid, this.previous().paid),
   }));
-  protected readonly buckets = computed(() => this.validRange() ? cashBuckets(this.ledger.transactions(), this.range()) : []);
+  protected readonly buckets = computed(() => this.validRange() ? cashBuckets(this.businessTransactions(), this.range()) : []);
   protected readonly maxBucket = computed(() => Math.max(1, ...this.buckets().flatMap((bucket) => [bucket.received, bucket.paid])));
-  protected readonly currentEntries = computed(() => this.validRange() ? this.ledger.transactions().filter((entry) => entry.date >= this.from() && entry.date <= this.to()) : []);
+  protected readonly currentEntries = computed(() => this.validRange() ? this.businessTransactions().filter((entry) => entry.date >= this.from() && entry.date <= this.to()) : []);
   protected readonly receiptSegments = computed<Segment[]>(() => [
     { label: 'Encomendas', value: money(this.currentEntries().filter((entry) => entry.kind === 'receipt' && entry.origin === 'order').reduce((sum, entry) => sum + entry.amount, 0)), color: colors[0] },
     { label: 'Consignado', value: money(this.currentEntries().filter((entry) => entry.kind === 'receipt' && entry.origin === 'consignment').reduce((sum, entry) => sum + entry.amount, 0)), color: colors[1] },
+    { label: 'Outras entradas', value: money(this.currentEntries().filter((entry) => entry.kind === 'receipt' && entry.origin === 'manual').reduce((sum, entry) => sum + entry.amount, 0)), color: colors[2] },
   ].filter((item) => item.value > 0));
   protected readonly expenseSegments = computed<Segment[]>(() => {
     const categories = new Map<string, number>();

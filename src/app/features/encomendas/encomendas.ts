@@ -13,18 +13,13 @@ import { PrintCalculator } from '../calculadora/print-calculator/print-calculato
 import { FilamentsPreview } from '../insumos/filaments-preview';
 import { UnitSuppliesPreview } from '../insumos/unit-supplies-preview';
 import { ProductPreview, ProductSize, ProductsPreview } from '../produtos/products-preview';
+import { RecordHistoryDialog } from '../../shared/components/record-history-dialog/record-history-dialog';
 import { formatMeasure, formatMoney, normalizeSearch } from '../../shared/utils/presentation';
-import { NewOrderPreview, OrderItemPreview, OrderPreview, OrdersPreview, nextOrderAction, orderColumn } from './orders-preview';
+import { NewOrderPreview, OrderItemPreview, OrderPreview, OrdersPreview, nextOrderAction, orderColumn, orderDateLabel, orderStageLabels } from './orders-preview';
 import { HorizontalDragScroll } from '../../shared/directives/horizontal-drag-scroll';
 import { ContactsPreview } from '../clientes-lojas/contacts-preview';
 
-const stages: { id: OrderPreview['stage']; label: string }[] = [
-  { id: 'request', label: 'Em orçamento' },
-  { id: 'confirmed', label: 'Confirmadas' },
-  { id: 'printing', label: 'Em impressão' },
-  { id: 'ready', label: 'Prontas para entrega' },
-  { id: 'delivered', label: 'Entregues' },
-];
+const stages = (Object.keys(orderStageLabels) as OrderPreview['stage'][]).map((id) => ({ id, label: orderStageLabels[id] }));
 
 type SizeDraft = {
   name: string;
@@ -41,7 +36,7 @@ type ConsumptionDraft = { enabled: boolean; lines: { filamentId: string; grams: 
 
 @Component({
   selector: 'app-encomendas',
-  imports: [FormsModule, HlmButton, HlmCheckbox, HlmCard, HlmInput, HorizontalDragScroll, PrintCalculator, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmSelectImports],
+  imports: [FormsModule, HlmButton, HlmCheckbox, HlmCard, HlmInput, HorizontalDragScroll, PrintCalculator, RecordHistoryDialog, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmSelectImports],
   templateUrl: './encomendas.html',
   styleUrl: './encomendas.css',
 })
@@ -357,9 +352,7 @@ export class Encomendas {
     this.notice.set(`Novo tamanho de ${product.name} cadastrado e selecionado nesta encomenda.`);
   }
 
-  protected deliveryLabel(date: string | null): string {
-    return date ? new Intl.DateTimeFormat('pt-BR').format(new Date(`${date}T12:00:00`)) : 'Prazo a definir';
-  }
+  protected readonly deliveryLabel = orderDateLabel;
 
   protected filamentName(id: string): string {
     const filament = this.filaments().find((entry) => entry.id === id);
@@ -479,7 +472,7 @@ export class Encomendas {
   }
 
   protected stageAtCancellation(order: OrderPreview): string {
-    return stages.find((stage) => stage.id === order.stage)?.label ?? '';
+    return orderStageLabels[order.stage];
   }
 
   protected saveDiscount(): void {

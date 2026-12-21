@@ -34,7 +34,17 @@
             <thead hlmTHead class="bg-muted/50 text-muted-foreground"><tr hlmTr><th hlmTh scope="col" class="px-5 py-3 font-medium sm:px-6">Nome</th><th hlmTh scope="col" class="px-5 py-3 font-medium">Porcentagem</th><th hlmTh scope="col" class="px-5 py-3 text-right font-medium sm:px-6">Ações</th></tr></thead>
             <tbody hlmTBody>
               @for (item of percentages(); track item.id) {
-                <tr hlmTr><td hlmTd class="px-5 py-4 font-medium sm:px-6">{{ item.name }}</td><td hlmTd class="px-5 py-4">{{ item.percentage }}%</td><td hlmTd class="px-5 py-4 text-right sm:px-6"><button hlmBtn variant="ghost" type="button" (click)="edit(item)" class="h-10">Editar {{ item.name }}</button></td></tr>
+                <tr hlmTr>
+                  <td hlmTd class="px-5 py-4 font-medium sm:px-6">{{ item.name }}</td>
+                  <td hlmTd class="px-5 py-4">{{ item.percentage }}%</td>
+                  <td hlmTd class="px-5 py-4 text-right sm:px-6">
+                    <div class="flex justify-end gap-2">
+                      <button hlmBtn variant="ghost" type="button" (click)="edit(item)" class="h-10">Editar {{ item.name }}</button>
+                      <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" [attr.aria-label]="'Histórico de ' + item.name"
+                        (click)="marginHistory.open({ type: marginHistoryType, id: item.id.toString() }, item.name)" class="h-10">Histórico</button>
+                    </div>
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -44,6 +54,7 @@
       }
     </div>
   </div>
+  <app-record-history-dialog #marginHistory [events]="events()" />
   <app-energy-settings />
   <app-print-calculator />
 </section>

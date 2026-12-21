@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Produtos } from './produtos';
 import { ProductsPreview } from './products-preview';
+import { HistoryPreview } from '../../shared/history/history-preview';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 
 describe('Produtos: catálogo de prévia', () => {
@@ -41,6 +42,71 @@ describe('Produtos: catálogo de prévia', () => {
     await fixture.whenStable();
     dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
     expect(dialogs[1].querySelector<HTMLInputElement>('#calc-filament-price')?.value).toBe('95');
+  });
+
+  it('filtra e pagina o histórico sem fechar os detalhes do produto', async () => {
+    const fixture = TestBed.createComponent(Produtos);
+    document.body.append(fixture.nativeElement);
+    const refresh = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+    const history = () => document.querySelectorAll<HTMLElement>('[role="dialog"]')[1]!;
+    const button = (container: ParentNode, label: string) =>
+      [...container.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+
+    TestBed.inject(HistoryPreview).record({ type: 'order', id: 'preview-1' }, 'Evento de outra área');
+    await refresh();
+    const cards = document.querySelectorAll<HTMLButtonElement>('.product-card');
+    cards[0].click();
+    await refresh();
+    const details = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const opener = button(details, 'Histórico');
+    opener.focus();
+    opener.click();
+    await refresh();
+
+    expect(history().textContent).toContain('Vaso geométrico');
+    expect(history().querySelectorAll('tbody tr')).toHaveLength(10);
+    const timestamps = [...history().querySelectorAll('time')].map((time) => time.dateTime);
+    expect(timestamps).toEqual([...timestamps].sort().reverse());
+    expect(button(history(), 'Anterior').disabled).toBe(true);
+
+    button(history(), 'Próxima').click();
+    await refresh();
+    expect(history().querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(history().textContent).toContain('Página 2 de 2');
+    expect(button(history(), 'Próxima').disabled).toBe(true);
+
+    for (const size of ['20', '30']) {
+      const select = history().querySelector('select')!;
+      select.value = size;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await refresh();
+      expect(history().querySelectorAll('tbody tr')).toHaveLength(12);
+      expect(history().textContent).toContain('Página 1 de 1');
+    }
+    expect(history().textContent).not.toContain('Suporte para celular cadastrado');
+    expect(history().textContent).not.toContain('Evento de outra área');
+
+    history().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await refresh();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    expect(document.activeElement).toBe(opener);
+
+    button(details, 'Histórico').click();
+    await refresh();
+    expect(history().querySelector('select')!.value).toBe('10');
+    history().querySelector<HTMLButtonElement>('[hlmdialogclose]')!.click();
+    await refresh();
+    details.querySelector<HTMLButtonElement>('[aria-label="Fechar produto"]')!.click();
+    await refresh();
+
+    cards[2].click();
+    await refresh();
+    button(document.querySelector('[role="dialog"]')!, 'Histórico').click();
+    await refresh();
+    expect(history().textContent).toContain('Nenhum evento registrado.');
   });
 
   it('identifica a modal pelo título, fecha por Escape e devolve o foco ao produto', async () => {
@@ -211,6 +277,7 @@ describe('Produtos: catálogo de prévia', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
+    expect(root.querySelector('[role="dialog"] [aria-haspopup="dialog"]')).toBeNull();
     await fill('Porta-controle');
     root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
@@ -227,6 +294,14 @@ describe('Produtos: catálogo de prévia', () => {
     root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
     expect(root.querySelector('[role=dialog] h3')?.textContent).toBe('Porta-controle duplo');
+    click('Histórico');
+    await fixture.whenStable();
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="dialog"] tbody tr')];
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual([
+      'Nome de “Porta-controle” para “Porta-controle duplo”', 'Produto “Porta-controle” cadastrado',
+    ]);
+    expect(rows[0].textContent).toContain('Usuário não identificado');
+    expect(rows[0].querySelector('time[datetime]')).not.toBeNull();
     expect(root.querySelectorAll('.product-card')).toHaveLength(4);
   });
 });

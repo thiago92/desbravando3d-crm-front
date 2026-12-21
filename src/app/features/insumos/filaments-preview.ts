@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { normalizeSearch } from '../../shared/utils/presentation';
+import { formatMeasure, normalizeSearch } from '../../shared/utils/presentation';
 
 export interface FilamentPreview {
   id: string;
@@ -42,6 +42,15 @@ export class FilamentsPreview {
     { id: 'filament-preview-3', name: 'Filamento branco', material: 'PETG', color: 'Branco', balanceGrams: 0, pricePerKg: 145 },
   ]);
   readonly filaments = this.entries.asReadonly();
+
+  describeConsumption(lines: readonly { filamentId: string; grams: number }[]): string {
+    if (!lines.length) return 'Consumo previsto do tamanho';
+    const filaments = this.filaments();
+    return lines.map((line) => {
+      const name = filaments.find((filament) => filament.id === line.filamentId)?.name ?? 'Filamento indisponível';
+      return `${name} (${formatMeasure(line.grams)} g)`;
+    }).join(', ');
+  }
 
   validateConsumption(requirements: ReadonlyMap<string, number>): { error: string } | { valid: true } {
     for (const [id, grams] of requirements) {

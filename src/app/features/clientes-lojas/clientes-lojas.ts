@@ -8,6 +8,7 @@ import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { ConsignmentsPreview, consignmentStatus } from '../consignado/consignado';
 import { OrdersPreview } from '../encomendas/orders-preview';
+import { RecordHistoryDialog } from '../../shared/components/record-history-dialog/record-history-dialog';
 import { formatMoney, normalizeSearch } from '../../shared/utils/presentation';
 import { ContactPreview, ContactsPreview } from './contacts-preview';
 
@@ -16,7 +17,7 @@ const orderStages = { request: 'Em orçamento', confirmed: 'Confirmada', printin
 
 @Component({
   selector: 'app-clientes-lojas',
-  imports: [FormsModule, HlmButton, HlmInput, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmTableImports],
+  imports: [FormsModule, HlmButton, HlmInput, RecordHistoryDialog, ...HlmDialogImports, ...HlmNativeSelectImports, ...HlmTableImports],
   templateUrl: './clientes-lojas.html',
 })
 export class ClientesLojas {
