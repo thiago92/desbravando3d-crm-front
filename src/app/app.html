@@ -1,1 +1,7 @@
+@if (restoring()) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center gap-3 bg-background text-sm text-foreground" role="status">
+    <hlm-spinner aria-hidden="true" />
+    Verificando sua sessão…
+  </div>
+}
 <router-outlet />

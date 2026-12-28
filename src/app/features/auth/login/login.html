@@ -6,7 +6,7 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="space-y-5">
   <div>
     <label for="email" class="mb-2 block text-sm font-medium text-slate-800">E-mail</label>
-    <input hlmInput id="email" type="email" formControlName="email" autocomplete="username" placeholder="seuemail@exemplo.com"
+    <input hlmInput [readOnly]="submitting()" id="email" type="email" formControlName="email" autocomplete="username" placeholder="seuemail@exemplo.com"
       [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
       [attr.aria-describedby]="form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null" class="auth-input" />
     @if (form.controls.email.touched && form.controls.email.invalid) {
@@ -19,7 +19,7 @@
       <a hlmBtn variant="link" routerLink="/recuperar-senha" class="auth-link text-sm">Esqueceu a senha?</a>
     </div>
     <div class="relative">
-      <input hlmInput id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Digite sua senha"
+      <input hlmInput [readOnly]="submitting()" id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Digite sua senha"
         [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
         [attr.aria-describedby]="form.controls.password.touched && form.controls.password.invalid ? 'password-error' : null" class="auth-input has-toggle" />
       <button hlmBtn variant="ghost" size="sm" type="button" (click)="togglePasswordVisibility()" [attr.aria-label]="showPassword() ? 'Ocultar senha' : 'Mostrar senha'" class="password-toggle">{{ showPassword() ? 'Ocultar' : 'Mostrar' }}</button>
@@ -28,6 +28,26 @@
       <p id="password-error" class="mt-2 text-sm text-rose-600">Informe sua senha.</p>
     }
   </div>
-  <button hlmBtn type="submit" class="auth-button">Entrar no CRM</button>
+  @if (passwordChanged && !message() && !submitting()) {
+    <div hlmAlert role="status" class="auth-success">
+      <p hlmAlertTitle>Senha definida com sucesso</p>
+      <p hlmAlertDescription>Entre com seu e-mail e sua nova senha.</p>
+    </div>
+  }
+  @if (message()) {
+    <div hlmAlert variant="destructive" class="auth-error">
+      <p hlmAlertDescription>{{ message() }}</p>
+    </div>
+  }
+  <button hlmBtn type="submit" class="auth-button" [disabled]="submitting()" [attr.aria-busy]="submitting()">
+    @if (submitting()) { <hlm-spinner aria-label="Carregando" /> }
+    {{ submitting() ? 'Entrando…' : 'Entrar no CRM' }}
+  </button>
 </form>
-<p class="mt-5 text-center text-xs leading-5 text-slate-500">Nesta prévia, e-mail e senha não são verificados nem armazenados. O acesso real será ativado com o backend.</p>
+<div class="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-slate-200 pt-5 text-sm">
+  <span class="text-slate-500">Ainda não tem conta?</span>
+  <a hlmBtn variant="link" routerLink="/cadastro" class="auth-link font-semibold">Realizar cadastro</a>
+</div>
+<div class="mt-3 text-center">
+  <a hlmBtn variant="link" routerLink="/primeiro-acesso" class="auth-link text-sm">Não recebi o e-mail de primeiro acesso</a>
+</div>

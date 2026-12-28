@@ -1,0 +1,211 @@
+@if (registration(); as saved) {
+  <section class="rounded-2xl border border-violet-100 bg-white p-6 shadow-sm shadow-violet-100/60">
+    <p class="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-violet-600">Primeiro acesso</p>
+    @if (error()) {
+      <div hlmAlert variant="destructive" class="auth-error">
+        <h2 hlmAlertTitle>Não foi possível solicitar o reenvio</h2>
+        <p hlmAlertDescription>{{ error() }}</p>
+      </div>
+    } @else if (!resending()) {
+      @if (deliveryPending()) {
+        <div hlmAlert class="auth-warning">
+          <h2 hlmAlertTitle>Cadastro realizado, envio pendente</h2>
+          <p hlmAlertDescription>
+            Sua empresa já está cadastrada. Não foi possível enviar o link para
+            <strong class="break-all">{{ saved.email }}</strong>. Solicite o reenvio abaixo.
+          </p>
+        </div>
+      } @else {
+        <div hlmAlert role="status" class="auth-success">
+          <h2 hlmAlertTitle>Confira seu e-mail</h2>
+          <p hlmAlertDescription>
+            @if (confirmation()) {
+              {{ confirmation() }}
+            } @else {
+              Abra o link enviado para <strong class="break-all">{{ saved.email }}</strong> para criar sua senha.
+              O link vale por 24 horas e só pode ser usado uma vez.
+            }
+          </p>
+        </div>
+      }
+    }
+    <dl class="my-5 space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
+      <div>
+        <dt class="text-xs text-slate-500">Empresa</dt>
+        <dd class="mt-1 wrap-anywhere font-medium text-slate-900">
+          {{ saved.companyName }}
+        </dd>
+        @if (saved.cnpj) {
+          <dd class="text-xs text-slate-600">CNPJ {{ saved.cnpj }}</dd>
+        }
+      </div>
+      <div>
+        <dt class="text-xs text-slate-500">Primeiro administrador</dt>
+        <dd class="mt-1 wrap-anywhere font-medium text-slate-900">
+          {{ saved.ownerName }}
+        </dd>
+        <dd class="break-all text-slate-600">{{ saved.email }}</dd>
+      </div>
+    </dl>
+    <button
+      hlmBtn
+      type="button"
+      class="auth-button whitespace-normal"
+      [disabled]="resending()"
+      [attr.aria-busy]="resending()"
+      (click)="resend()"
+    >
+      @if (resending()) { <hlm-spinner aria-label="Carregando" /> }
+      {{ resending() ? 'Solicitando reenvio…' : 'Reenviar e-mail de primeiro acesso' }}
+    </button>
+  </section>
+} @else {
+  <div class="mb-6">
+    <p class="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-600">Criar conta</p>
+    <h2 class="text-3xl font-semibold tracking-tight text-slate-950">Cadastre sua empresa</h2>
+    <p class="mt-2 text-sm leading-6 text-slate-500">
+      Informe os dados da empresa e de quem vai administrá-la. Você receberá um link por e-mail para
+      criar sua senha.
+    </p>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="space-y-5">
+    <fieldset [disabled]="submitting()" class="min-w-0 space-y-4">
+      <legend class="mb-3 font-semibold text-slate-900">Dados da empresa</legend>
+      <div>
+        <label for="company-name" class="mb-2 block text-sm font-medium text-slate-800"
+          >Nome da empresa</label
+        >
+        <input
+          hlmInput
+          id="company-name"
+          formControlName="companyName"
+          autocomplete="organization"
+          required
+          class="auth-input"
+          placeholder="Nome do seu negócio"
+          [attr.aria-invalid]="
+            form.controls.companyName.touched && form.controls.companyName.invalid
+          "
+          [attr.aria-describedby]="
+            form.controls.companyName.touched && form.controls.companyName.invalid
+              ? 'company-name-error'
+              : null
+          "
+        />
+        @if (form.controls.companyName.touched && form.controls.companyName.invalid) {
+          <p id="company-name-error" class="mt-2 text-sm text-rose-600">
+            {{
+              form.controls.companyName.hasError('required')
+                ? 'Informe o nome da empresa.'
+                : 'Use até 120 caracteres.'
+            }}
+          </p>
+        }
+      </div>
+      <div>
+        <label for="cnpj" class="mb-2 block text-sm font-medium text-slate-800"
+          >CNPJ <span class="font-normal text-slate-500">(opcional)</span></label
+        >
+        <input
+          hlmInput
+          id="cnpj"
+          formControlName="cnpj"
+          class="auth-input"
+          placeholder="00.000.000/0000-00"
+          [attr.aria-invalid]="form.controls.cnpj.touched && form.controls.cnpj.invalid"
+          [attr.aria-describedby]="
+            form.controls.cnpj.touched && form.controls.cnpj.invalid ? 'cnpj-error' : null
+          "
+        />
+        @if (form.controls.cnpj.touched && form.controls.cnpj.invalid) {
+          <p id="cnpj-error" class="mt-2 text-sm text-rose-600">
+            Confira o formato do CNPJ ou deixe o campo em branco.
+          </p>
+        }
+      </div>
+      <div>
+        <label for="company-email" class="mb-2 block text-sm font-medium text-slate-800"
+          >E-mail da empresa</label
+        >
+        <input
+          hlmInput
+          id="company-email"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          required
+          class="auth-input"
+          placeholder="contato@exemplo.com"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          [attr.aria-describedby]="
+            form.controls.email.touched && form.controls.email.invalid
+              ? 'company-email-hint company-email-error'
+              : 'company-email-hint'
+          "
+        />
+        <p id="company-email-hint" class="mt-2 text-xs leading-5 text-slate-600">
+          Este também será seu e-mail de login.
+        </p>
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p id="company-email-error" class="mt-1 text-sm text-rose-600">
+            {{
+              form.controls.email.hasError('required')
+                ? 'Informe o e-mail da empresa.'
+                : 'Informe um e-mail válido.'
+            }}
+          </p>
+        }
+      </div>
+    </fieldset>
+    <fieldset [disabled]="submitting()" class="min-w-0 border-t border-slate-200">
+      <legend class="float-left mb-3 w-full pt-4 font-semibold text-slate-900">
+        Primeiro administrador
+      </legend>
+      <div class="clear-both">
+        <label for="owner-name" class="mb-2 block text-sm font-medium text-slate-800"
+          >Nome do responsável</label
+        >
+        <input
+          hlmInput
+          id="owner-name"
+          formControlName="ownerName"
+          autocomplete="name"
+          required
+          class="auth-input"
+          placeholder="Seu nome"
+          [attr.aria-invalid]="form.controls.ownerName.touched && form.controls.ownerName.invalid"
+          [attr.aria-describedby]="
+            form.controls.ownerName.touched && form.controls.ownerName.invalid
+              ? 'owner-name-error'
+              : null
+          "
+        />
+        @if (form.controls.ownerName.touched && form.controls.ownerName.invalid) {
+          <p id="owner-name-error" class="mt-2 text-sm text-rose-600">
+            {{
+              form.controls.ownerName.hasError('required')
+                ? 'Informe o nome do responsável.'
+                : 'Use até 120 caracteres.'
+            }}
+          </p>
+        }
+      </div>
+    </fieldset>
+    @if (error()) {
+      <div hlmAlert variant="destructive" class="auth-error">
+        <p hlmAlertDescription>{{ error() }}</p>
+      </div>
+    }
+    @if (conflict()) {
+      <a hlmBtn variant="link" class="auth-link" routerLink="/primeiro-acesso"
+        >Reenviar e-mail de primeiro acesso</a
+      >
+    }
+    <button hlmBtn type="submit" class="auth-button" [disabled]="submitting()" [attr.aria-busy]="submitting()">
+      @if (submitting()) { <hlm-spinner aria-label="Carregando" /> }
+      {{ submitting() ? 'Cadastrando…' : 'Realizar cadastro' }}
+    </button>
+  </form>
+}
+<a hlmBtn variant="link" routerLink="/login" class="auth-link mt-6">Voltar para o login</a>

@@ -2,73 +2,79 @@
   <hlm-sidebar srOnlySheetTitle="Menu do CRM" srOnlySheetDescription="Navegação pelas áreas do CRM">
     <div hlmSidebarContent>
       <nav aria-label="Navegação principal">
-        <div hlmSidebarGroup>
-          <div hlmSidebarGroupContent>
-            <ul hlmSidebarMenu>
-              <li hlmSidebarMenuItem>
-                <a hlmSidebarMenuButton routerLink="/inicio" routerLinkActive #dashboardActive="routerLinkActive" [routerLinkActiveOptions]="{ exact: true }" [isActive]="dashboardActive.isActive" tooltip="Dashboard">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" /></svg>
-                  <span>Dashboard</span>
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <hlm-collapsible [expanded]="true" class="group/collapsible">
+        @if (dashboard()) {
           <div hlmSidebarGroup>
-            <button hlmCollapsibleTrigger hlmSidebarGroupLabel type="button" class="w-full cursor-pointer transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground motion-reduce:transition-none">
-              Operação
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
-            </button>
-            <hlm-collapsible-content>
-              <div hlmSidebarGroupContent class="min-h-0 overflow-hidden">
-                <ul hlmSidebarMenu>
-                  @for (item of operationItems; track item.route) {
-                    <li hlmSidebarMenuItem>
-                      <a hlmSidebarMenuButton [routerLink]="item.route" routerLinkActive #itemActive="routerLinkActive" [isActive]="itemActive.isActive" [tooltip]="item.label" class="transition-colors duration-150 motion-reduce:transition-none">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" /></svg>
-                        <span>{{ item.label }}</span>
-                      </a>
-                    </li>
-                    @if (item.route === '/encomendas') {
+            <div hlmSidebarGroupContent>
+              <ul hlmSidebarMenu>
+                <li hlmSidebarMenuItem>
+                  <a hlmSidebarMenuButton routerLink="/inicio" routerLinkActive #dashboardActive="routerLinkActive" [routerLinkActiveOptions]="{ exact: true }" [isActive]="dashboardActive.isActive" tooltip="Dashboard">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" /></svg>
+                    <span>Dashboard</span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+        }
+
+        @if (operationItems().length) {
+          <hlm-collapsible [expanded]="true" class="group/collapsible">
+            <div hlmSidebarGroup>
+              <button hlmCollapsibleTrigger hlmSidebarGroupLabel type="button" class="w-full cursor-pointer transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground motion-reduce:transition-none">
+                Operação
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+              </button>
+              <hlm-collapsible-content>
+                <div hlmSidebarGroupContent class="min-h-0 overflow-hidden">
+                  <ul hlmSidebarMenu>
+                    @for (item of operationItems(); track item.route) {
                       <li hlmSidebarMenuItem>
-                        <button hlmSidebarMenuButton type="button" disabled title="Disponível quando o site for integrado" class="text-sidebar-foreground/60">
-                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM4 10h16M9 5v14" /></svg>
-                          <span>Encomendas do site</span>
-                          <span class="ml-auto text-[0.6rem]">Em breve</span>
-                        </button>
+                        <a hlmSidebarMenuButton [routerLink]="item.route" routerLinkActive #itemActive="routerLinkActive" [isActive]="itemActive.isActive" [tooltip]="item.label" class="transition-colors duration-150 motion-reduce:transition-none">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" /></svg>
+                          <span>{{ item.label }}</span>
+                        </a>
+                      </li>
+                      @if (item.route === '/encomendas') {
+                        <li hlmSidebarMenuItem>
+                          <button hlmSidebarMenuButton type="button" disabled title="Disponível quando o site for integrado" class="text-sidebar-foreground/60">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM4 10h16M9 5v14" /></svg>
+                            <span>Encomendas do site</span>
+                            <span class="ml-auto text-[0.6rem]">Em breve</span>
+                          </button>
+                        </li>
+                      }
+                    }
+                  </ul>
+                </div>
+              </hlm-collapsible-content>
+            </div>
+          </hlm-collapsible>
+        }
+
+        @if (managementItems().length) {
+          <hlm-collapsible [expanded]="true" class="group/collapsible">
+            <div hlmSidebarGroup>
+              <button hlmCollapsibleTrigger hlmSidebarGroupLabel type="button" class="w-full cursor-pointer transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground motion-reduce:transition-none">
+                Gestão
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+              </button>
+              <hlm-collapsible-content>
+                <div hlmSidebarGroupContent class="min-h-0 overflow-hidden">
+                  <ul hlmSidebarMenu>
+                    @for (item of managementItems(); track item.route) {
+                      <li hlmSidebarMenuItem>
+                        <a hlmSidebarMenuButton [routerLink]="item.route" routerLinkActive #itemActive="routerLinkActive" [isActive]="itemActive.isActive" [tooltip]="item.label" class="transition-colors duration-150 motion-reduce:transition-none">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" /></svg>
+                          <span>{{ item.label }}</span>
+                        </a>
                       </li>
                     }
-                  }
-                </ul>
-              </div>
-            </hlm-collapsible-content>
-          </div>
-        </hlm-collapsible>
-
-        <hlm-collapsible [expanded]="true" class="group/collapsible">
-          <div hlmSidebarGroup>
-            <button hlmCollapsibleTrigger hlmSidebarGroupLabel type="button" class="w-full cursor-pointer transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground motion-reduce:transition-none">
-              Gestão
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ml-auto size-4 transition-transform group-data-[state=open]/collapsible:rotate-180"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
-            </button>
-            <hlm-collapsible-content>
-              <div hlmSidebarGroupContent class="min-h-0 overflow-hidden">
-                <ul hlmSidebarMenu>
-                  @for (item of managementItems; track item.route) {
-                    <li hlmSidebarMenuItem>
-                      <a hlmSidebarMenuButton [routerLink]="item.route" routerLinkActive #itemActive="routerLinkActive" [isActive]="itemActive.isActive" [tooltip]="item.label" class="transition-colors duration-150 motion-reduce:transition-none">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" [attr.d]="item.icon" /></svg>
-                        <span>{{ item.label }}</span>
-                      </a>
-                    </li>
-                  }
-                </ul>
-              </div>
-            </hlm-collapsible-content>
-          </div>
-        </hlm-collapsible>
+                  </ul>
+                </div>
+              </hlm-collapsible-content>
+            </div>
+          </hlm-collapsible>
+        }
       </nav>
     </div>
 
@@ -76,8 +82,8 @@
       <button hlmBtn variant="ghost" type="button" class="h-auto w-full justify-start gap-3 px-2 py-1 text-left group-data-[collapsible=icon]:justify-center" aria-label="Abrir perfil" (click)="openProfile()">
         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-sm font-semibold text-sidebar-accent-foreground" aria-hidden="true">{{ profileInitial() }}</span>
         <span class="min-w-0 group-data-[collapsible=icon]:hidden">
-          <span class="block truncate text-sm font-semibold">{{ user()?.name ?? 'Perfil' }}</span>
-          <span class="block truncate text-xs text-muted-foreground">{{ user()?.profile ?? 'Modo prévia' }}</span>
+          <span class="block truncate text-sm font-semibold">{{ user()?.name }}</span>
+          <span class="block truncate text-xs text-muted-foreground">{{ profile() }}</span>
         </span>
       </button>
 
@@ -91,10 +97,14 @@
 
       <ul hlmSidebarMenu>
         <li hlmSidebarMenuItem>
-          <a hlmSidebarMenuButton routerLink="/login" tooltip="Sair da prévia">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M10 17l5-5-5-5M15 12H3M12 4h8v16h-8" /></svg>
-            <span>Sair da prévia</span>
-          </a>
+          <button hlmSidebarMenuButton type="button" class="h-auto" (click)="currentUser.logout()" [disabled]="currentUser.signingOut()" [attr.aria-busy]="currentUser.signingOut()" tooltip="Sair de todos os dispositivos">
+            @if (currentUser.signingOut()) {
+              <hlm-spinner aria-label="Saindo" />
+            } @else {
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-4 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M10 17l5-5-5-5M15 12H3M12 4h8v16h-8" /></svg>
+            }
+            <span class="whitespace-normal!">{{ currentUser.signingOut() ? 'Saindo…' : 'Sair de todos os dispositivos' }}</span>
+          </button>
         </li>
       </ul>
     </div>
@@ -109,18 +119,15 @@
       <div class="space-y-4">
         <div class="flex items-center gap-3 rounded-xl border border-border p-4">
           <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground" aria-hidden="true">{{ profileInitial() }}</span>
-          <div class="min-w-0"><p class="font-semibold">{{ user()?.name ?? 'Usuário não identificado' }}</p><p class="text-xs text-muted-foreground">{{ user() ? 'Conta conectada' : 'Acesso livre à prévia' }}</p></div>
+          <div class="min-w-0"><p class="font-semibold">{{ user()?.name }}</p><p class="text-xs text-muted-foreground">Conta conectada</p></div>
         </div>
         <dl class="grid gap-3 sm:grid-cols-2">
-          <div class="rounded-xl border border-border p-4"><dt class="text-xs text-muted-foreground">Perfil</dt><dd class="mt-1 font-medium">{{ user()?.profile ?? 'Modo prévia' }}</dd></div>
-          <div class="rounded-xl border border-border p-4"><dt class="text-xs text-muted-foreground">E-mail</dt><dd class="mt-1 break-all font-medium">{{ user()?.email ?? 'Não disponível nesta prévia' }}</dd></div>
+          <div class="rounded-xl border border-border p-4"><dt class="text-xs text-muted-foreground">Perfil</dt><dd class="mt-1 font-medium">{{ profile() }}</dd></div>
+          <div class="rounded-xl border border-border p-4"><dt class="text-xs text-muted-foreground">E-mail</dt><dd class="mt-1 break-all font-medium">{{ user()?.email }}</dd></div>
         </dl>
         <section class="rounded-xl border border-border p-4" aria-labelledby="profile-access-heading">
           <h3 id="profile-access-heading" class="text-sm font-semibold">Acesso às áreas</h3>
-          @if (user()) {
-            @if (accessibleAreas().length) { <p class="mt-2 text-sm text-muted-foreground">{{ accessibleAreas().join(', ') }}</p> }
-            @else { <p class="mt-2 text-sm text-muted-foreground">Nenhuma área liberada para esta conta.</p> }
-          } @else { <p class="mt-2 text-sm text-muted-foreground">A navegação está livre para validar as telas. As permissões serão aplicadas quando o login real estiver integrado.</p> }
+          <p class="mt-2 text-sm text-muted-foreground">{{ accessibleAreas().join(', ') }}</p>
         </section>
       </div>
       <hlm-dialog-footer><button hlmBtn variant="outline" type="button" (click)="closeProfile()">Fechar</button></hlm-dialog-footer>

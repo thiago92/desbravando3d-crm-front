@@ -21,7 +21,7 @@ export interface UserPreview {
   permissions: PermissionCode[];
 }
 
-export function hasPermission(permissions: readonly PermissionCode[], code: PermissionCode): boolean {
+export function hasPermission(permissions: readonly (PermissionCode | 'audit:view')[], code: PermissionCode): boolean {
   return permissions.includes(code) || (code.endsWith(':view') && permissions.includes(code.replace(':view', ':manage') as PermissionCode));
 }
 

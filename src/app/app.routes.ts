@@ -1,3 +1,5 @@
+import { routePermissions } from './features/auth/access';
+import { guestOnly, requireAccess } from './features/auth/auth-guards';
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
@@ -8,7 +10,18 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'login' },
       {
         path: 'login',
+        canActivate: [guestOnly],
         loadComponent: () => import('./features/auth/login/login').then((module) => module.Login),
+      },
+      {
+        path: 'cadastro',
+        canActivate: [guestOnly],
+        loadComponent: () => import('./features/auth/register/register').then((module) => module.Register),
+      },
+      {
+        path: 'primeiro-acesso',
+        data: { firstAccess: true },
+        loadComponent: () => import('./features/auth/forgot-password/forgot-password').then((module) => module.ForgotPassword),
       },
       {
         path: 'recuperar-senha',
@@ -22,52 +35,53 @@ export const routes: Routes = [
   },
   {
     path: '',
+    canActivateChild: [requireAccess],
     loadComponent: () => import('./layout/main-layout/main-layout').then((module) => module.MainLayout),
     children: [
       {
         path: 'inicio',
-        data: { requiredPermission: 'dashboard:view' },
+        data: { requiredPermission: routePermissions.inicio },
         loadComponent: () => import('./features/dashboard/dashboard').then((module) => module.Dashboard),
       },
       {
         path: 'produtos',
-        data: { requiredPermission: 'products:view' },
+        data: { requiredPermission: routePermissions.produtos },
         loadComponent: () => import('./features/produtos/produtos').then((module) => module.Produtos),
       },
       {
         path: 'insumos',
-        data: { requiredPermission: 'supplies:view' },
+        data: { requiredPermission: routePermissions.insumos },
         loadComponent: () => import('./features/insumos/insumos').then((module) => module.Insumos),
       },
       {
         path: 'precificacao',
-        data: { requiredPermission: 'pricing:view' },
+        data: { requiredPermission: routePermissions.precificacao },
         loadComponent: () => import('./features/calculadora/calculadora').then((module) => module.Calculadora),
       },
       { path: 'calculadora', pathMatch: 'full', redirectTo: 'precificacao' },
       {
         path: 'encomendas',
-        data: { requiredPermission: 'orders:view' },
+        data: { requiredPermission: routePermissions.encomendas },
         loadComponent: () => import('./features/encomendas/encomendas').then((module) => module.Encomendas),
       },
       {
         path: 'consignado',
-        data: { requiredPermission: 'consignments:view' },
+        data: { requiredPermission: routePermissions.consignado },
         loadComponent: () => import('./features/consignado/consignado').then((module) => module.Consignado),
       },
       {
         path: 'clientes-lojas',
-        data: { requiredPermission: 'contacts:view' },
+        data: { requiredPermission: routePermissions['clientes-lojas'] },
         loadComponent: () => import('./features/clientes-lojas/clientes-lojas').then((module) => module.ClientesLojas),
       },
       {
         path: 'financeiro',
-        data: { requiredPermission: 'finance:view' },
+        data: { requiredPermission: routePermissions.financeiro },
         loadComponent: () => import('./features/financeiro/financeiro').then((module) => module.Financeiro),
       },
       {
         path: 'usuarios',
-        data: { requiredPermission: 'users:manage' },
+        data: { requiredPermission: routePermissions.usuarios },
         loadComponent: () => import('./features/usuarios/usuarios').then((module) => module.Usuarios),
       },
     ],

@@ -5,7 +5,8 @@ import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { MainLayout } from './main-layout';
-import { CurrentUser } from '../../features/auth/current-user';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { authTestingProviders, signIn } from '../../features/auth/auth-testing';
 
 function stubSystemTheme(initialDark: boolean) {
   let dark = initialDark;
@@ -27,11 +28,14 @@ describe('MainLayout', () => {
     localStorage.removeItem('crm-theme');
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), ...authTestingProviders],
     }).compileComponents();
+    signIn();
   });
 
   afterEach(() => {
+    sessionStorage.removeItem('crm-session');
+    TestBed.inject(HttpTestingController).verify();
     localStorage.removeItem('crm-theme');
     document.documentElement.classList.remove('dark');
     vi.unstubAllGlobals();
@@ -116,7 +120,15 @@ describe('MainLayout', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(localStorage.getItem('crm-theme')).toBe('dark');
 
-    (compiled.querySelector('a[href="/login"]') as HTMLAnchorElement).click();
+    [...compiled.querySelectorAll('button')].find(button => button.textContent?.includes('Sair de todos'))!.click();
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/auth/logout');
+    fixture.detectChanges();
+    expect(compiled.querySelector('button[aria-busy="true"] hlm-spinner')).not.toBeNull();
+    expect(request.request.timeout).toBeUndefined();
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(sessionStorage.getItem('crm-session')).toBeNull();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(router.url).toBe('/login');
@@ -148,7 +160,7 @@ describe('MainLayout', () => {
     expect(operation.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('abre o perfil com dados da prévia e mostra os dados da conta quando houver sessão', async () => {
+  it('mostra os dados e áreas da conta autenticada no perfil', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/inicio');
@@ -158,24 +170,15 @@ describe('MainLayout', () => {
     profileButton.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    let dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Usuário não identificado');
-    expect(dialog.textContent).toContain('Não disponível nesta prévia');
-    [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Fechar')!.click();
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Ana Silva');
+    expect(dialog.textContent).toContain('ana@example.com');
+    expect(dialog.textContent).toContain('Administrador');
+    expect(dialog.textContent).toContain('Financeiro, Usuários e permissões');
+    [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Fechar')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-
-    TestBed.inject(CurrentUser).setAuthenticatedUser({ id: 'user-1', name: 'Ana Silva', email: 'ana@exemplo.com', profile: 'Funcionária', permissions: ['orders:view', 'finance:view'] });
-    fixture.detectChanges();
-    profileButton.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Ana Silva');
-    expect(dialog.textContent).toContain('ana@exemplo.com');
-    expect(dialog.textContent).toContain('Funcionária');
-    expect(dialog.textContent).toContain('Encomendas, Financeiro');
   });
 
   it('fecha o menu mobile ao escolher uma rota', async () => {

@@ -60,6 +60,7 @@
               "buildTarget": "desbravando3d-crm-front:build:production"
             },
             "development": {
+              "proxyConfig": "proxy.conf.json",
               "buildTarget": "desbravando3d-crm-front:build:development"
             }
           },

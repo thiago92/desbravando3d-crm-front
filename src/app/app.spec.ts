@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { authTestingProviders, signIn } from './features/auth/auth-testing';
 import { App } from './app';
 import { routes } from './app.routes';
 
@@ -7,9 +8,11 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), ...authTestingProviders],
     }).compileComponents();
   });
+
+  afterEach(() => sessionStorage.removeItem('crm-session'));
 
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
@@ -26,13 +29,14 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(router.url).toBe('/login');
-    expect(compiled.querySelector('h2')?.textContent).toContain('Vamos começar');
+    expect(compiled.querySelector('h2')?.textContent).toContain('Entre na sua conta');
   });
 
   it('redirects the old calculator URL to Precificação', async () => {
     const fixture = TestBed.createComponent(App);
     const router = TestBed.inject(Router);
 
+    signIn(['pricing:view']);
     await router.navigateByUrl('/calculadora');
     fixture.detectChanges();
     await fixture.whenStable();
